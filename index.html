@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <title>MariaZuma</title>
-<meta name="claude:search" content="A candy-colored marble shooter for phones, in the style of Zuma. Kizzy, a dark-coated cat on a frosted donut, fires shiny orbs into a rolling chain; match three or more before it reaches the hungry gumdrop. Thirty adventure levels in ten sweet-shop worlds, plus an endless mode. Tap or hold to aim, upright or sideways.">
+<meta name="claude:search" content="A candy-colored marble shooter for phones, in the style of Zuma. Kizzy, a dark-coated cat on a frosted donut, fires shiny orbs into a rolling chain; match three or more before it reaches the hungry gumdrop. Thirty adventure levels in ten sweet-shop worlds, plus an endless mode. Swipe between worlds to pick a level. Tap or hold to aim, upright or sideways.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="A candy-colored orb shooter for phones, starring Kizzy the cat.">
-<meta name="theme-color" content="#ffb7d5">
+<meta name="theme-color" content="#2a0a22">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="MariaZuma">
@@ -24,34 +24,48 @@
   <h1>MariaZuma</h1>
   <div id="art"></div>
   <div class="menu">
-    <button id="continue" hidden>Continue<small id="continue-where"></small></button>
-    <button id="adventure">Adventure</button>
-    <button id="endless" class="minor">Endless</button>
+    <button id="continue" class="main"><span id="continue-what">Play</span><small id="continue-where"></small></button>
+    <button id="adventure" class="plain">Adventure</button>
+    <button id="endless" class="plain">Endless</button>
     <div class="row">
-      <button class="toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
-      <button class="toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
-      <button id="howto" class="minor">How to play</button>
+      <button class="icon toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button class="icon toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button id="howto">How to play</button>
     </div>
     <p id="best"></p>
   </div>
 </main>
 
-<section id="pick" class="screen scrolls" hidden>
+<section id="pick" class="screen" hidden>
   <header>
-    <button id="back" class="round" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-    <h2 id="pick-title">Adventure</h2>
+    <button id="back" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <div id="modes" role="tablist" aria-label="Mode">
+      <button id="mode-adventure" role="tab" aria-selected="true">Adventure</button>
+      <button id="mode-endless" role="tab" aria-selected="false">Endless</button>
+    </div>
   </header>
-  <p id="pick-text"></p>
-  <button id="resume" hidden>Continue<small id="resume-where"></small></button>
-  <div id="tiles"></div>
+  <div id="worlds" class="scrolls"></div>
+  <div id="about">
+    <div>
+      <p id="world-number"></p>
+      <h2 id="world-name"></h2>
+      <p id="world-note"></p>
+    </div>
+    <div id="stops"></div>
+    <div id="act">
+      <button id="go" class="main"><span id="go-what"></span><small id="go-where"></small></button>
+      <button id="restart" class="plain" aria-label="Start this world over"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7.2 7.2 0 1 0 2.3-5.3L4.5 9.2"/><path d="M4.3 4.6v4.8h4.8"/></svg></button>
+    </div>
+  </div>
+  <nav id="index" aria-label="Worlds"></nav>
 </section>
 
 <section id="play" class="screen" hidden>
   <div id="hud">
     <div class="points"><span id="score">0</span><span id="level">Level 1-1</span></div>
     <div id="meter" role="progressbar" aria-label="Meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
-    <div class="lives"><svg viewBox="0 0 100 100" role="img" aria-label="Lives"><path fill="#2c2538" d="M10 58 14 12 38 26h24L86 12l4 46c0 22-18 34-40 34S10 80 10 58z"/><ellipse cx="33" cy="53" rx="10" ry="11" fill="#b8d92b"/><ellipse cx="67" cy="53" rx="10" ry="11" fill="#b8d92b"/><ellipse cx="33" cy="53" rx="4" ry="8"/><ellipse cx="67" cy="53" rx="4" ry="8"/><path d="M44 67h12l-6 7z" fill="#f58bab"/></svg><span id="lives">3</span></div>
-    <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
+    <div class="lives"><svg viewBox="0 0 100 100" role="img" aria-label="Lives"><path fill="#fff0ee" d="M10 58 14 12 38 26h24L86 12l4 46c0 22-18 34-40 34S10 80 10 58z"/><ellipse cx="33" cy="53" rx="10" ry="11" fill="#2a0a22"/><ellipse cx="67" cy="53" rx="10" ry="11" fill="#2a0a22"/><path d="M44 67h12l-6 7z" fill="#d42b62"/></svg><span id="lives">3</span></div>
+    <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
   </div>
   <div id="stage"></div>
 </section>
@@ -62,7 +76,7 @@
     <p id="dialog-text"></p>
     <ul id="help" hidden>
       <li><b>Tap</b> where you want to shoot, or <b>hold and slide</b> to aim, then let go.</li>
-      <li><b>Tap Kizzy</b> to swap with the orb on her collar.</li>
+      <li><b>Tap Kizzy</b> to swap with the orb on the collar.</li>
       <li>Match <b>three or more</b>. If the orbs on each side of a gap match, they snap together and can chain.</li>
       <li>Fill the meter to stop new orbs, then clear the rest before they reach the gumdrop.</li>
       <li>Shoot the <b>golden fish</b>, or shoot through gaps, for bonus points.</li>
@@ -77,8 +91,8 @@
     </ul>
     <dl id="dialog-stats" hidden></dl>
     <div id="dialog-sound" class="row" hidden>
-      <button class="toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
-      <button class="toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button class="icon toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button class="icon toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
     </div>
     <div id="dialog-buttons"></div>
   </div>

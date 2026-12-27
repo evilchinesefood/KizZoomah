@@ -251,7 +251,8 @@
     g.restore();
   }
 
-  // o: {angle, t, mood, mouth, push, orb(color, x, y, r), cur, next, bare}
+  // o: {angle, t, mood, mouth, push, orb(color, x, y, r), cur, next, bare, floor}
+  // floor: no donut under her. bare: only her face.
   MZ.drawKizzy = function (g, o) {
     const t = o.t;
     const blink = t % 4.3 < 0.13 || t % 9.7 < 0.13;
@@ -263,7 +264,7 @@
       mouth: o.mouth || 0,
     };
     if (!o.bare) {
-      cushion(g, o.angle);
+      if (!o.floor) cushion(g, o.angle);
       tail(g, t, Math.cos(o.angle) > 0 ? -1 : 1);
       paws(g, o.angle, o.push || 0);
     }

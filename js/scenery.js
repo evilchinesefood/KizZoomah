@@ -219,8 +219,50 @@
     g.globalAlpha = 1;
   }
 
+  // The title: a ring of orbs around a lit disc, in the dark.
+  function paintTitle(view) {
+    const c = MZ.makeCanvas(view.w, view.h), g = c.getContext('2d'), k = view.scale;
+    const [x, y] = view.toScreen(500, 500);
+    const glow = (r, stops) => {
+      const q = g.createRadialGradient(x, y, 0, x, y, r);
+      stops.forEach(([at, color]) => q.addColorStop(at, color));
+      return q;
+    };
+    g.fillStyle = glow(Math.max(view.w, view.h) * 0.75, [[0, '#7d1f52'], [0.45, '#4d1339'], [1, '#2a0a22']]);
+    g.fillRect(0, 0, view.w, view.h);
+    const rnd = seeded(3);
+    for (let i = 0; i < 170; i++) { // fine glitter, thicker near the light
+      const a = rnd() * 7, r = (430 + rnd() * rnd() * 900) * k;
+      g.globalAlpha = 0.15 + rnd() * 0.5;
+      g.fillStyle = ['#ffd9e2', '#ffc36b', '#ff8fb0'][i % 3];
+      dot(g, x + Math.cos(a) * r, y + Math.sin(a) * r, (1.5 + rnd() * 3.5) * k);
+    }
+    g.globalAlpha = 1;
+    g.beginPath();
+    g.arc(x, y, 375 * k, 0, Math.PI * 2);
+    g.closePath();
+    for (const [w, color] of [[92, '#ffb3c4'], [84, '#2a0a22'], [70, '#3d1030']]) {
+      g.lineWidth = w * k;
+      g.strokeStyle = color;
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(20,0,15,.35)';
+    dot(g, x, y + 10 * k, 312 * k);
+    const q = g.createLinearGradient(x - 200 * k, y - 300 * k, x + 160 * k, y + 300 * k);
+    q.addColorStop(0, '#ffe3df');
+    q.addColorStop(1, '#ff9db4');
+    g.fillStyle = q;
+    dot(g, x, y, 308 * k);
+    g.fillStyle = 'rgba(125,31,82,.3)'; // Kizzy's shadow
+    g.beginPath();
+    g.ellipse(x + 14 * k, y + 150 * k, 175 * k, 44 * k, 0, 0, 7);
+    g.fill();
+    return c;
+  }
+
   // Ground, candy and track. Returns a canvas the size of the screen.
   MZ.paintGround = function (level, tracks, view) {
+    if (level.loop) return paintTitle(view);
     const look = MZ.WORLDS[level.world].look;
     const c = MZ.makeCanvas(view.w, view.h), g = c.getContext('2d');
     const k = view.scale, rnd = seeded(level.id + 5);

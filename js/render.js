@@ -3,7 +3,7 @@
 (function (root) {
   const MZ = (root.MZ = root.MZ || {});
   const { R, D } = MZ;
-  const FONT = '"Titan One", "Arial Rounded MT Bold", system-ui, sans-serif';
+  const FONT = 'Fraunces, Georgia, serif';
   const calm = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
   // A closed ring of orbs around Kizzy for the title screen.
@@ -34,10 +34,11 @@
       this.angle = 0;
     }
 
-    // rect: the area (CSS pixels) the board must fit in.
-    layout(level, tracks, rect) {
-      const cw = root.innerWidth, ch = root.innerHeight;
-      let dpr = Math.min(3, root.devicePixelRatio || 1);
+    // rect: the area (CSS pixels) the board must fit in. size: the whole
+    // picture, if that isn't the screen.
+    layout(level, tracks, rect, size) {
+      const cw = size ? size.width : root.innerWidth, ch = size ? size.height : root.innerHeight;
+      let dpr = Math.min(size ? 2 : 3, root.devicePixelRatio || 1);
       dpr = Math.min(dpr, Math.sqrt(4.2e6 / Math.max(1, cw * ch)));
       const boxW = MZ.W, boxH = level.loop ? 1000 : MZ.H;
       const wide = !level.loop && rect.width > rect.height;
@@ -75,7 +76,9 @@
         this.orbs = set.orbs;
         this.orbScale = k;
       }
-      this.twinkles = Array.from({ length: 26 }, () => [Math.random() * view.w, Math.random() * view.h, Math.random() * 6, 2.5 + Math.random() * 3]);
+      // On the title they keep to the picture, clear of the words.
+      const area = level.loop ? [rect.left * dpr, rect.top * dpr, rect.width * dpr, rect.height * dpr] : [0, 0, view.w, view.h];
+      this.twinkles = Array.from({ length: level.loop ? 12 : 26 }, () => [area[0] + Math.random() * area[2], area[1] + Math.random() * area[3], Math.random() * 6, 2.5 + Math.random() * 3]);
       this.bits = [];
       this.notes = [];
     }
@@ -176,12 +179,12 @@
     text(str, x, y, size, color, alpha) {
       const g = this.g;
       g.globalAlpha = alpha == null ? 1 : alpha;
-      g.font = `${size}px ${FONT}`;
+      g.font = `650 ${size}px ${FONT}`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
       g.lineJoin = 'round';
       g.strokeStyle = color;
-      g.lineWidth = size * 0.3;
+      g.lineWidth = size * 0.24;
       g.strokeText(str, x, y + size * 0.05);
       g.fillStyle = '#fff';
       g.fillText(str, x, y);
@@ -234,16 +237,16 @@
       }
       const [kx, ky] = v.toScreen(500, 500);
       const look = title.look == null ? -1.2 + Math.sin(this.t * 0.7) * 1.1 : title.look;
-      this.kizzy(kx, ky, 1.95, look, this.joy > 0 ? 'happy' : 'calm', 0, 1);
+      this.kizzy(kx, ky, 2.35, look, this.joy > 0 ? 'happy' : 'calm', 0, 1, true);
     }
 
-    kizzy(x, y, size, angle, mood, cur, next) {
+    kizzy(x, y, size, angle, mood, cur, next, floor) {
       const g = this.g, k = this.view.scale * size;
       g.save();
       g.translate(x, y);
       g.scale(k, k);
       MZ.drawKizzy(g, {
-        angle, t: this.t, mood, mouth: this.mouth, push: this.push, cur, next,
+        angle, t: this.t, mood, mouth: this.mouth, push: this.push, cur, next, floor,
         orb: (c, ox, oy, r) => this.orbs.draw(g, c, ox, oy, r, this.t * 0.6, angle),
       });
       g.restore();
@@ -531,6 +534,22 @@
       });
     }
   }
+
+  // A still of a level a few seconds in, for the level browser.
+  let painter = null;
+  MZ.poster = function (id, width, height) {
+    painter = painter || new Renderer(document.createElement('canvas'), document.createElement('canvas'));
+    const e = new MZ.Engine(id, { seed: id + 1 }), pad = Math.min(width, height) * 0.035;
+    e.s.powerIn = e.s.treatIn = 1e9;
+    for (let i = 0; i < 240; i++) e.update(1 / 60);
+    painter.layout(e.level, e.tracks, { left: pad, top: pad, width: width - 2 * pad, height: height - 2 * pad }, { width, height });
+    painter.t = 1; // eyes open
+    painter.drawFrame(0, e);
+    const { w, h } = painter.view, c = MZ.makeCanvas(w, h), g = c.getContext('2d');
+    g.drawImage(painter.ground, 0, 0);
+    g.drawImage(painter.canvas, 0, 0);
+    return c;
+  };
 
   MZ.Renderer = Renderer;
   MZ.TITLE = TITLE;

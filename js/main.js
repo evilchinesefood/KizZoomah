@@ -53,6 +53,7 @@
   function relayout() {
     if (screen === 'play' && engine) view.layout(engine.level, engine.tracks, $('stage').getBoundingClientRect());
     else if (screen === 'title') view.layout(MZ.TITLE, MZ.titleTracks(), $('art').getBoundingClientRect());
+    else layoutPick();
   }
 
   function dialog(o) {
@@ -72,7 +73,7 @@
     $('dialog-buttons').replaceChildren(...o.buttons.map(([label, act, minor]) => {
       const b = document.createElement('button');
       b.textContent = label;
-      if (minor) b.className = 'minor';
+      b.className = minor ? 'plain' : 'main';
       b.onclick = () => { audio.play('tap'); $('veil').hidden = true; act(); };
       return b;
     }));
@@ -81,6 +82,7 @@
     $('dialog').focus({ preventScroll: true });
   }
   const nothing = () => {};
+  const calm = root.matchMedia('(prefers-reduced-motion: reduce)');
 
   function goTitle() {
     if (engine) keepRun();
@@ -91,10 +93,13 @@
     audio.music(true, 0);
     view.banners = [];
     const mode = waiting(save.last) ? save.last : 'adventure', label = waiting(mode);
-    $('continue').hidden = !label;
+    $('continue-what').textContent = label ? 'Continue' : 'Play';
     $('continue-where').textContent = mode === 'endless' ? `Endless: ${label}` : label;
-    $('continue').onclick = () => resume(mode);
-    $('adventure').className = label ? 'minor' : '';
+    $('continue').onclick = () => {
+      if (label) resume(mode);
+      else if (save.reached) goPick('adventure');
+      else { save.adv = newAdv(0); start(0, 'adventure'); }
+    };
     $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : '';
     show('title');
   }
@@ -105,54 +110,162 @@
     return l ? l.name : '';
   }
 
-  // Track shapes double as the pictures on the picker tiles.
-  function thumb(id) {
-    const look = WORLDS[LEVELS[id].world].look, [kx, ky] = LEVELS[id].kizzy;
-    const paths = MZ.tracksFor(id).map((t) => 'M' + t.pts.filter((_, i) => i % 14 === 0).map((p) => `${p[0] | 0} ${p[1] | 0}`).join('L'));
-    const line = (w, c) => paths.map((d) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round"/>`).join('');
-    return `<svg viewBox="0 0 1000 1600" aria-hidden="true" style="background:${look.bg[1]}">` +
-      `${line(116, '#fff')}${line(78, look.groove[1])}<path fill="#241d2e" d="M${kx - 105} ${ky + 20}L${kx - 95} ${ky - 130}L${kx - 40} ${ky - 90}H${kx + 40}L${kx + 95} ${ky - 130}L${kx + 105} ${ky + 20}A105 95 0 0 1 ${kx - 105} ${ky + 20}Z"/>` +
-      `<circle cx="${kx - 42}" cy="${ky}" r="19" fill="#b8d92b"/><circle cx="${kx + 42}" cy="${ky}" r="19" fill="#b8d92b"/></svg>`;
-  }
+  // --- level browser ---------------------------------------------------------
+  // One world per page, side by side. `pick.id` is the level being looked at.
+  const pick = { mode: 'adventure', id: 0 };
+  const WORLD_COUNT = WORLDS.length;
+  const LOCK = '<svg class="lock" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10V7.5a5 5 0 0 1 10 0V10h.5A1.5 1.5 0 0 1 19 11.5v8a1.5 1.5 0 0 1-1.5 1.5h-11A1.5 1.5 0 0 1 5 19.5v-8A1.5 1.5 0 0 1 6.5 10zm2.2 0h5.6V7.5a2.8 2.8 0 0 0-5.6 0z"/></svg>';
+  const button = (cls, act) => {
+    const b = document.createElement('button');
+    b.className = cls;
+    b.addEventListener('click', act);
+    return b;
+  };
 
   function goPick(mode) {
-    const endless = mode === 'endless';
-    $('pick-title').textContent = endless ? 'Endless' : 'Adventure';
-    $('pick-text').textContent = endless
-      ? 'One life. It gets faster every round. Pick a track.'
-      : 'Three lives. Lose them all and you go back to the start of that world.';
-    const items = endless ? LEVELS.map((l) => l.id) : WORLDS.map((_, i) => firstOf(i));
-    $('resume').hidden = !waiting(mode);
-    $('resume-where').textContent = waiting(mode);
-    $('resume').onclick = () => { audio.play('tap'); resume(mode); };
-    $('tiles').className = endless ? 'many' : '';
-    $('tiles').replaceChildren(...items.map((id) => {
-      const l = LEVELS[id], open = l.world <= save.reached;
-      const b = document.createElement('button');
-      b.className = 'tile';
-      b.disabled = !open;
-      b.innerHTML = thumb(id) + '<b></b><span></span>';
-      b.querySelector('b').textContent = endless ? l.name : WORLDS[l.world].name;
-      const best = save.endless[id];
-      b.querySelector('span').textContent = !open ? 'Locked' : endless ? (best ? `Best ${num(best)}` : 'Not played yet') : l.world < save.reached ? 'Cleared' : `${WORLDS[l.world].levels.length} levels`;
-      b.onclick = () => {
-        audio.play('tap');
-        if (endless) start(id, 'endless');
-        else {
-          const go = () => { save.adv = newAdv(id); start(id, 'adventure'); };
-          const a = save.adv;
-          if (!a || (!a.score && !save.runs.adventure)) go();
-          else dialog({
-            title: 'Start over?', text: `You have a game at ${LEVELS[a.level].name} with ${num(a.score)} points. A new one replaces it.`,
-            buttons: [['Keep my game', () => resume('adventure')], ['Start over', go, true]],
-          });
-        }
-      };
+    const r = save.runs[mode];
+    pick.mode = mode;
+    pick.id = r ? r.levelId : mode === 'adventure' && save.adv ? save.adv.level : firstOf(Math.min(save.reached, WORLD_COUNT - 1));
+    if (!$('worlds').firstChild) {
+      WORLDS.forEach((w, i) => {
+        const p = button('poster', () => { if (i !== LEVELS[pick.id].world) turnTo(i, true); });
+        p.style.background = w.look.bg[1];
+        p.tabIndex = -1;
+        p.setAttribute('aria-label', w.name);
+        $('worlds').append(p);
+        const n = button('', () => { audio.play('tap'); turnTo(i, true); });
+        n.textContent = i + 1;
+        n.setAttribute('aria-label', `World ${i + 1}: ${w.name}`);
+        $('index').append(n);
+      });
+    }
+    describe();
+    show('pick');
+  }
+
+  // Sizes the pages to the space there is, keeping the current one centred.
+  function layoutPick(again) {
+    const box = $('worlds'), W = box.clientWidth, H = box.clientHeight - 24, wide = root.innerWidth > root.innerHeight;
+    const w = Math.floor(wide ? Math.min(W * 0.86, H * 1.62) : Math.min(W * 0.74, H * 0.68));
+    const h = Math.floor(wide ? Math.min(H, w / 1.5) : Math.min(H, w / 0.6));
+    if (w < 40 || h < 40 || (again && pick.size && pick.size[0] === w && pick.size[1] === h)) return;
+    pick.size = [w, h];
+    box.style.setProperty('--w', w + 'px');
+    box.style.setProperty('--h', h + 'px');
+    turnTo(LEVELS[pick.id].world, false);
+    paintNear();
+  }
+
+  function turnTo(world, smooth) {
+    const p = $('worlds').children[world];
+    $('worlds').scrollTo({ left: p.offsetLeft + p.offsetWidth / 2 - $('worlds').clientWidth / 2, behavior: smooth && !calm.matches ? 'smooth' : 'instant' });
+  }
+
+  // Draws the page on show, then its neighbours, and forgets distant ones.
+  let painting = 0;
+  function paintNear() {
+    clearTimeout(painting);
+    painting = 0;
+    if (screen !== 'pick' || !pick.size) return;
+    const now = LEVELS[pick.id].world, pages = [...$('worlds').children];
+    pages.forEach((p, i) => { if (Math.abs(i - now) > 2 && p.shows) { p.shows = ''; p.replaceChildren(); } });
+    for (const i of [now, now + 1, now - 1]) {
+      const p = pages[i];
+      if (!p) continue;
+      const id = i === now ? pick.id : lookedAt(i), locked = i > save.reached, key = [id, locked, ...pick.size].join();
+      if (p.shows === key) continue;
+      p.shows = key;
+      p.classList.toggle('locked', locked);
+      p.innerHTML = locked ? LOCK : '';
+      p.prepend(MZ.poster(id, ...pick.size));
+      painting = setTimeout(paintNear, 40);
+      return;
+    }
+  }
+
+  // The level a world opens on: the one in progress, or its first.
+  function lookedAt(world) {
+    const r = save.runs[pick.mode], at = r ? r.levelId : pick.mode === 'adventure' && save.adv ? save.adv.level : -1;
+    return at >= 0 && LEVELS[at].world === world ? at : firstOf(world);
+  }
+
+  if (root.ResizeObserver) new ResizeObserver(() => { if (screen === 'pick') layoutPick(true); }).observe($('worlds'));
+
+  let scrolled = 0;
+  $('worlds').addEventListener('scroll', () => {
+    cancelAnimationFrame(scrolled);
+    scrolled = requestAnimationFrame(() => {
+      if (screen !== 'pick' || !pick.size) return;
+      const box = $('worlds'), mid = box.scrollLeft + box.clientWidth / 2;
+      let near = 0, best = 1e9;
+      [...box.children].forEach((p, i) => { const d = Math.abs(p.offsetLeft + p.offsetWidth / 2 - mid); if (d < best) { best = d; near = i; } });
+      if (near !== LEVELS[pick.id].world) { pick.id = lookedAt(near); describe(); }
+      if (best < 2 || !painting) { clearTimeout(painting); painting = setTimeout(paintNear, best < 2 ? 0 : 120); }
+    });
+  }, { passive: true });
+
+  // A level's track as a fine line, for its button.
+  function glyph(id) {
+    const [kx, ky] = LEVELS[id].kizzy;
+    const lines = MZ.tracksFor(id).map((t) => 'M' + t.pts.filter((_, i) => i % 14 === 0).map((p) => `${p[0] | 0} ${p[1] | 0}`).join('L'));
+    return `<svg viewBox="0 0 1000 1600" aria-hidden="true"><path d="${lines.join('')}" fill="none" stroke="currentColor" stroke-width="84" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${kx}" cy="${ky}" r="92" fill="currentColor"/></svg>`;
+  }
+
+  // Everything around the picture: names, levels, and what the button does.
+  function describe() {
+    const l = LEVELS[pick.id], w = l.world, endless = pick.mode === 'endless', open = w <= save.reached;
+    const run = save.runs[pick.mode], adv = save.adv, here = !endless && adv && LEVELS[adv.level].world === w;
+    for (const m of ['adventure', 'endless']) $('mode-' + m).setAttribute('aria-selected', m === pick.mode);
+    $('world-number').textContent = `World ${w + 1} of ${WORLD_COUNT}`;
+    $('world-name').textContent = WORLDS[w].name;
+    $('world-note').textContent = !open ? `Clear ${WORLDS[w - 1].name} to open this world.`
+      : endless ? 'One life, and it gets faster every round.' : 'Run out of lives and the world starts over.';
+    $('stops').replaceChildren(...LEVELS.filter((o) => o.world === w).map((o) => {
+      const b = button('stop', () => { audio.play('tap'); pick.id = o.id; describe(); paintNear(); });
+      const done = w < save.reached || (here && o.id < adv.level), now = here && o.id === adv.level;
+      b.innerHTML = glyph(o.id) + '<div><b></b><span></span></div>';
+      b.querySelector('b').textContent = `Level ${o.stage + 1}`;
+      b.querySelector('span').textContent = !open ? '' : endless ? (save.endless[o.id] ? num(save.endless[o.id]) : 'No score') : now ? 'Playing' : done ? 'Cleared' : 'New';
+      b.setAttribute('aria-pressed', o.id === pick.id);
       return b;
     }));
-    show('pick');
-    $('pick').scrollTop = 0;
+    [...$('index').children].forEach((n, i) => {
+      n.className = i > save.reached ? 'locked' : '';
+      n.setAttribute('aria-current', i === w);
+    });
+    const go = !open ? ['Locked', '']
+      : endless ? (run && run.levelId === l.id ? ['Continue', `Round ${run.round}, ${num(run.score)} points`] : ['Play', `Level ${l.stage + 1}`])
+        : here ? ['Continue', `Level ${LEVELS[adv.level].stage + 1}, ${adv.lives} ${adv.lives === 1 ? 'life' : 'lives'} left`]
+          : [w < save.reached ? 'Play again' : 'Play', 'From level 1'];
+    $('go').disabled = !open;
+    $('go-what').textContent = go[0];
+    $('go-where').textContent = go[1];
+    $('go-where').hidden = !go[1];
+    $('restart').hidden = !here || (adv.level === firstOf(w) && !run);
   }
+
+  // Starts afresh, asking first if that would replace a game in progress.
+  function fresh(mode, id) {
+    const run = save.runs[mode], a = mode === 'adventure' ? save.adv : null;
+    const go = () => { if (mode === 'adventure') save.adv = newAdv(id); start(id, mode); };
+    const at = run ? LEVELS[run.levelId] : a && (a.score || LEVELS[a.level].stage) ? LEVELS[a.level] : null;
+    if (!at) return go();
+    const points = (a ? a.score : 0) + (run ? run.score : 0);
+    dialog({
+      title: 'Start over?', text: `You have a game at ${at.name} with ${num(points)} points. A new one replaces it.`,
+      buttons: [['Keep my game', () => resume(mode)], ['Start over', go, true]],
+    });
+  }
+
+  $('go').addEventListener('click', () => {
+    audio.play('tap');
+    const l = LEVELS[pick.id], run = save.runs[pick.mode];
+    if (pick.mode === 'endless') { if (run && run.levelId === l.id) resume('endless'); else fresh('endless', l.id); }
+    else if (save.adv && LEVELS[save.adv.level].world === l.world) resume('adventure');
+    else fresh('adventure', firstOf(l.world));
+  });
+  $('restart').addEventListener('click', () => { audio.play('tap'); fresh('adventure', firstOf(LEVELS[pick.id].world)); });
+  for (const m of ['adventure', 'endless']) $('mode-' + m).addEventListener('click', () => { audio.play('tap'); pick.mode = m; describe(); });
 
   // --- playing -------------------------------------------------------------
   function start(id, mode, state) {
@@ -445,7 +558,7 @@
   // --- start -----------------------------------------------------------------
   sound();
   goTitle();
-  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('40px "Titan One"'), document.fonts.load('600 16px Fredoka')]).then(relayout, nothing);
+  if (document.fonts && document.fonts.load) Promise.all([document.fonts.load('650 40px Fraunces'), document.fonts.load('500 16px Outfit'), document.fonts.load('700 16px Outfit')]).then(relayout, nothing);
   requestAnimationFrame(frame);
 
   // When hosted as a Claude artifact, a new version reloads open pages: carry

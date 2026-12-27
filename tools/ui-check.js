@@ -26,7 +26,7 @@ const PHONE = devices['iPhone 14 Pro'];
     async 'tap, hold, swap and cancel'() {
       const { page, touch, at, state } = await open();
       await page.tap('#adventure');
-      await page.tap('.tile');
+      await page.tap('#go');
       await page.waitForTimeout(2600);
       const kizzy = await at(500, 800);
       const right = await at(700, 800);
@@ -137,7 +137,7 @@ const PHONE = devices['iPhone 14 Pro'];
       assert.equal((await read(b)).adv.lives, 2);
       const done = await read(c);
       assert.ok(done.adv === null && done.best > 500, 'finishing the last level counts');
-      assert.ok(await c.isHidden('#continue'));
+      assert.equal(await c.textContent('#continue-what'), 'Play', 'with nothing left to continue');
     },
     async 'an endless game leaves the adventure alone'() {
       const { page } = await open({ adv: { level: 7, score: 9000, lives: 2 }, reached: 2 });
@@ -147,13 +147,13 @@ const PHONE = devices['iPhone 14 Pro'];
       await page.tap('#pause');
       await page.tap('#dialog-buttons button:last-child');
       await page.tap('#endless');
-      await page.tap('.tile');
+      await page.tap('#go');
       await page.waitForTimeout(400);
       await page.tap('#pause');
       await page.tap('#dialog-buttons button:last-child');
       assert.match(await page.textContent('#continue-where'), /^Endless/);
       await page.tap('#adventure');
-      await page.tap('.tile');
+      await page.tap('#restart');
       assert.equal(await page.textContent('#dialog-title'), 'Start over?');
       await page.tap('#dialog-buttons button');
       assert.equal(await page.textContent('#level'), 'Level 3-2');
@@ -185,8 +185,51 @@ const PHONE = devices['iPhone 14 Pro'];
       assert.equal(await mid.page.textContent('#dialog-title'), 'Welcome back');
       const beaten = await open({ music: true, sfx: true, reached: 4, best: 60000, endless: {}, adv: null, run: null });
       await beaten.page.tap('#adventure');
-      const open6 = await beaten.page.evaluate(() => [...document.querySelectorAll('.tile')].map((b) => !b.disabled));
+      const open6 = await beaten.page.evaluate(() => [...document.querySelectorAll('#index button')].map((b) => b.className !== 'locked'));
       assert.deepEqual(open6, [true, true, true, true, true, true, false, false, false, false], 'finishing the old game opens the sixth world');
+    },
+    async 'browsing worlds and levels'() {
+      const { page, touch } = await open({ reached: 3, adv: { level: 7, score: 9000, lives: 2, earned: 0 }, endless: { 4: 12300 } });
+      const text = (q) => page.textContent(q);
+      await page.tap('#adventure');
+      await page.waitForTimeout(500);
+      assert.equal(await text('#world-name'), 'Cupcake Canyon', 'opens on the world being played');
+      assert.equal(await text('#go-where'), 'Level 2, 2 lives left');
+      const swipe = async (x) => {
+        const b = await page.locator('#worlds').boundingBox();
+        const left = () => page.evaluate(() => document.getElementById('worlds').scrollLeft), from = await left();
+        const cx = b.x + b.width / 2 - x / 2, cy = b.y + b.height / 2;
+        await touch('touchStart', [cx, cy]);
+        for (let i = 1; i <= 12; i++) { await touch('touchMove', [cx + (x * i) / 12, cy]); await page.waitForTimeout(16); }
+        await page.waitForTimeout(150);
+        const gone = (await left()) - from;
+        assert.ok(Math.abs(gone + x) < 25, `the page follows the finger: ${gone} for ${-x}`);
+        await touch('touchEnd');
+        await page.waitForTimeout(900);
+      };
+      await swipe(-40);
+      assert.equal(await text('#world-name'), 'Cupcake Canyon', 'a small nudge springs back');
+      await swipe(-150);
+      assert.equal(await text('#world-name'), 'Soda Pop Skies', 'a swipe turns the page');
+      assert.equal(await text('#go-what'), 'Play');
+      assert.ok(await page.evaluate(() => document.querySelectorAll('.poster')[3].querySelector('canvas').width > 100), 'and its picture is drawn');
+      await swipe(-150);
+      assert.equal(await text('#world-name'), 'Rainbow Palace');
+      assert.ok(await page.isDisabled('#go'), 'a locked world cannot be started');
+      await page.tap('#mode-endless');
+      await page.tap('#index button:nth-child(2)');
+      await page.waitForTimeout(900);
+      assert.equal(await text('#world-name'), 'Lollipop Lagoon');
+      await page.tap('.stop:nth-child(2)');
+      assert.equal(await text('.stop:nth-child(2) span'), '12,300');
+      await page.setViewportSize({ width: 852, height: 360 });
+      await page.waitForTimeout(500);
+      assert.equal(await text('#world-name'), 'Lollipop Lagoon', 'turning the phone keeps the place');
+      const off = await page.evaluate(() => { const b = document.getElementById('worlds').getBoundingClientRect(), p = document.querySelectorAll('.poster')[1].getBoundingClientRect(); return Math.abs(b.left + b.width / 2 - p.left - p.width / 2); });
+      assert.ok(off < 3, `and stays centred: ${off}`);
+      await page.tap('#go');
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.levelId), 4);
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.mode), 'endless');
     },
     async 'the score bar does not fire'() {
       const { page } = await open({ adv: { level: 0, score: 0, lives: 3 } });
@@ -197,8 +240,7 @@ const PHONE = devices['iPhone 14 Pro'];
     },
     async 'a whole level can be won by touch'() {
       const { page, touch } = await open();
-      await page.tap('#adventure');
-      await page.tap('.tile');
+      await page.tap('#continue'); // a first game is one tap away
       const end = Date.now() + 75000;
       while (Date.now() < end && (await page.evaluate(() => MZ.debug.engine.s.phase)) === 'play') {
         const p = await page.evaluate(() => { // the best visible orb for the loaded colour
@@ -238,6 +280,12 @@ const PHONE = devices['iPhone 14 Pro'];
         assert.deepEqual(await spill('#title h1, #title button, #best'), [], `title at ${width}x${height}`);
         const art = await page.evaluate(() => document.getElementById('art').getBoundingClientRect().height);
         assert.ok(art > 90, `Kizzy has room at ${width}x${height}: ${art}`);
+        await page.tap('#adventure');
+        await page.waitForTimeout(500);
+        assert.deepEqual(await spill('#pick header, #pick header *, #about, #about *, #index button, .poster[aria-label="Cupcake Canyon"]'), [], `levels at ${width}x${height}`);
+        const fits = await page.evaluate(() => [...document.querySelectorAll('#about b, #about span, #about h2')].filter((e) => e.scrollWidth > e.parentElement.clientWidth + 1).map((e) => e.textContent));
+        assert.deepEqual(fits, [], `words fit at ${width}x${height}`);
+        await page.tap('#back');
         await page.tap('#continue');
         await page.waitForTimeout(200);
         assert.deepEqual(await spill('#hud, #hud *, #stage'), [], `game at ${width}x${height}`);

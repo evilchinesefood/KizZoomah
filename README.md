@@ -53,4 +53,4 @@ node tools/ui-check.js            # touch and saving checks (needs Playwright an
 node tools/listen.js wavs         # loudness of every sound, saved into the folder wavs (same needs)
 ```
 
-Fonts are Titan One and Fredoka, both under the SIL Open Font License (see `fonts/`). All art and sound is original and generated in code. This is a personal fan project and is not affiliated with PopCap or EA.
+Fonts are Fraunces and Outfit, both under the SIL Open Font License (see `fonts/`). All art and sound is original and generated in code. This is a personal fan project and is not affiliated with PopCap or EA.
