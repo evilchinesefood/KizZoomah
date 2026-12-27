@@ -1,56 +1,87 @@
 # MariaZuma
 
-A candy-colored orb shooter for phones, in the style of Zuma. Kizzy the cat sits on a frosted donut and fires shiny orbs into a rolling chain. Match three or more before the chain reaches the hungry gumdrop.
+**[Play MariaZuma in your browser](https://dev.jdayers.com/mariazuma/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
 
-- 30 adventure levels in ten worlds, with three lives and an extra life every 50,000 points
-- Endless mode on any unlocked track
-- Six songs, and sound effects tuned for phone speakers
-- Works upright or sideways, by tapping or by holding and sliding to aim
-- Saves automatically, including in the middle of a level
-- Plain HTML, CSS and JavaScript: no build step, no dependencies, no accounts, no tracking
+Kizzy the cat has a frosted donut for a perch, an orb in her paw and a spare on her collar. Shoot into the rolling chain to match three or more of the same color before it reaches the hungry gumdrop.
 
-## Run it
+| Lollipop Lagoon | Choosing a world | Starlight Sundae |
+| :---: | :---: | :---: |
+| ![Kizzy aims a red orb across a heart-shaped track](screenshots/lollipop-lagoon.png) | ![Adventure shows the three tracks in Cupcake Canyon](screenshots/cupcake-canyon.png) | ![A chain winds around a star with a golden fish beside the bottom point](screenshots/starlight-sundae.png) |
 
+## How to play
+
+Fill the meter to stop new orbs from arriving, then clear the board. Try clearing a group between two orbs of the same color. They snap together across the gap and can start a second match. Shoot through a gap or hit the golden fish for bonus points.
+
+| Action | Touch | Mouse and keyboard |
+| --- | --- | --- |
+| Fire | Tap the target | Click the target |
+| Line up a shot | Hold and slide, then release | Move the mouse, then click |
+| Swap with the collar orb | Tap Kizzy | Right-click or press Space |
+| Cancel a shot | Slide back to Kizzy and release | Drag back to Kizzy and release |
+| Pause | Tap the pause button | Press P or Esc |
+
+**Adventure** takes you through 30 levels in ten worlds. Start with three lives and earn another every 50,000 points. If you run out, restart at the beginning of the current world.
+
+**Endless** gives you one life on any unlocked track. Each round gets faster. Try to beat your best score for that track without disturbing your Adventure save.
+
+Play in portrait or landscape. Both modes save automatically, even mid-level. Progress stays in the current browser on this site. Clearing site data also clears your saves.
+
+## Play offline
+
+Open the game online once and let it finish loading. The game caches its art, fonts and code for offline play. On iPhone, open the game in Safari and choose **Share → Add to Home Screen**. Music and sound effects have separate switches.
+
+## Run locally
+
+The game uses plain HTML, CSS and JavaScript. It runs without a build step or third-party libraries. There are no accounts or trackers. From the repository root, start a static server with Python 3.
+
+```sh
+python3 -m http.server 8123 --bind 127.0.0.1
 ```
-python3 -m http.server 8123
-```
 
-Then open http://localhost:8123.
+Open [localhost on port 8123](http://localhost:8123/).
 
-## Host it
+To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play.
 
-Upload these to any static web host, keeping the folders as they are: `index.html`, `manifest.webmanifest`, `sw.js`, `css/`, `js/`, `fonts/`, `icons/`.
+## Change the game
 
-Over HTTPS the game also works offline after the first visit. On an iPhone, open it in Safari and choose Share, then Add to Home Screen.
-
-Progress is stored in the browser, so it does not follow the player to a new address or another phone.
-
-## Change it
-
-| What | Where |
+| To change | Start here |
 | --- | --- |
-| Kizzy's fur, eye, nose and collar colors | top of `js/kizzy.js` |
-| Speeds, colors, difficulty and world looks | `js/levels.js` |
-| Track shapes | `js/tracks.js` |
-| Game rules and scoring | `js/engine.js` |
-| Orb colors and patterns | top of `js/orbs.js` |
-| Songs, written as notes | `js/songs.js` |
-| Instruments and sound effects | `js/synth.js` |
-| How loud each sound plays | `js/audio.js` |
+| Kizzy’s fur, eyes, nose and collar | [kizzy.js](js/kizzy.js) |
+| Worlds, level speeds and scoring targets | [levels.js](js/levels.js) |
+| Track shapes | [tracks.js](js/tracks.js) |
+| Matching, power-ups and scoring | [engine.js](js/engine.js) |
+| Orb colors and patterns | [orbs.js](js/orbs.js) |
+| Controls, menus and saves | [main.js](js/main.js) |
+| Six songs, instruments and sound levels | [songs.js](js/songs.js), [synth.js](js/synth.js), [audio.js](js/audio.js) |
 
-Add new worlds at the end of the list: saved games remember levels by number.
+Append new worlds at the end of the list. Existing saves identify levels by number.
 
-If you add a file, list it in `sw.js` so it is available offline.
+## Checks
 
-## Check it
+With a current Node.js release, run the rules, track and sound tests directly. The two bot examples play 24 games per level with different delays between shots and different aiming accuracy.
 
-```
-npm test                          # game rules, track shapes and sounds
-node tools/bot.js 24 1.5 4        # win rates for an average player
-node tools/bot.js 24 1.0 2        # and for a skilled one
-node tools/check-tracks.js a.svg  # draws every track
-node tools/ui-check.js            # touch and saving checks (needs Playwright and the server above)
-node tools/listen.js wavs         # loudness of every sound, saved into the folder wavs (same needs)
+```sh
+npm test
+node tools/bot.js 24 1.5 4
+node tools/bot.js 24 1.0 2
+node tools/check-tracks.js tracks.svg
 ```
 
-Fonts are Fraunces and Outfit, both under the SIL Open Font License (see `fonts/`). All art and sound is original and generated in code. This is a personal fan project and is not affiliated with PopCap or EA.
+The optional browser checks need the local server above and Playwright with Chromium. Use a second terminal to test touch controls, screen sizes and saved games. The last command measures loudness and writes audio samples to `wavs/`.
+
+```sh
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node tools/ui-check.js
+node tools/listen.js wavs
+```
+
+If the browser checks report connection resets, stop the local server and restart it with a larger queue for simultaneous page loads.
+
+```sh
+python3 -c 'import http.server as h; h.ThreadingHTTPServer.request_queue_size = 512; h.ThreadingHTTPServer(("127.0.0.1", 8123), h.SimpleHTTPRequestHandler).serve_forever()'
+```
+
+## Credits
+
+MariaZuma is a personal fan project inspired by Zuma, with no affiliation to PopCap or EA. The original artwork and audio are generated in code. [Fraunces](fonts/fraunces-LICENSE.txt) and [Outfit](fonts/outfit-LICENSE.txt) are distributed under the SIL Open Font License.

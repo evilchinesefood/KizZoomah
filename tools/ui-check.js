@@ -23,6 +23,29 @@ const PHONE = devices['iPhone 14 Pro'];
     return { context, page, cdp, touch, at, state };
   }
   const checks = {
+    async 'offline reload resumes the same level'() {
+      const context = await browser.newContext(PHONE);
+      try {
+        const page = await context.newPage();
+        await page.goto(URL);
+        await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 15000 });
+        await page.tap('#continue');
+        await page.waitForSelector('#help:visible');
+        await page.tap('#dialog-buttons button');
+        await page.waitForFunction(() => MZ.debug.engine.s.t > 1);
+        const before = await page.evaluate(() => MZ.debug.engine.s.t);
+        await context.setOffline(true);
+        await page.reload();
+        await page.tap('#continue');
+        await page.waitForSelector('#dialog-buttons button');
+        assert.equal(await page.textContent('#dialog-title'), 'Welcome back');
+        assert.ok(await page.evaluate((t) => MZ.debug.engine.s.t >= t, before));
+        await page.tap('#dialog-buttons button');
+        await page.waitForFunction((t) => MZ.debug.engine.s.t > t, before);
+      } finally {
+        await context.close();
+      }
+    },
     async 'tap, hold, swap and cancel'() {
       const { page, touch, at, state } = await open();
       await page.tap('#adventure');
