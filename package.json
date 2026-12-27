@@ -1,0 +1,9 @@
+{
+  "name": "mariazuma",
+  "version": "1.1.0",
+  "private": true,
+  "description": "A candy-colored orb shooter for phones, starring Kizzy the cat",
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  }
+}
