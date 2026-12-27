@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MariaZuma</title>
+<meta name="claude:search" content="A candy-colored marble shooter for phones, in the style of Zuma. Kizzy, a dark-coated cat on a frosted donut, fires shiny orbs into a rolling chain; match three or more before it reaches the hungry gumdrop. Fifteen adventure levels in five sweet-shop worlds, plus an endless mode. Tap or hold to aim, upright or sideways.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="description" content="A candy-colored orb shooter for phones, starring Kizzy the cat.">
+<meta name="theme-color" content="#ffb7d5">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="MariaZuma">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="title">
+<canvas id="ground"></canvas>
+<canvas id="game"></canvas>
+
+<main id="title" class="screen">
+  <h1>MariaZuma</h1>
+  <div id="art"></div>
+  <div class="menu">
+    <button id="continue" hidden>Continue<small id="continue-where"></small></button>
+    <button id="adventure">Adventure</button>
+    <button id="endless" class="minor">Endless</button>
+    <div class="row">
+      <button class="toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button class="toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button id="howto" class="minor">How to play</button>
+    </div>
+    <p id="best"></p>
+  </div>
+</main>
+
+<section id="pick" class="screen scrolls" hidden>
+  <header>
+    <button id="back" class="round" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 4 7 12l8 8" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2 id="pick-title">Adventure</h2>
+  </header>
+  <p id="pick-text"></p>
+  <div id="tiles"></div>
+</section>
+
+<section id="play" class="screen" hidden>
+  <div id="hud">
+    <div class="points"><span id="score">0</span><span id="level">Level 1-1</span></div>
+    <div id="meter" role="progressbar" aria-label="Meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+    <div class="lives"><svg viewBox="0 0 100 100" role="img" aria-label="Lives"><path fill="#2c2538" d="M10 58 14 12 38 26h24L86 12l4 46c0 22-18 34-40 34S10 80 10 58z"/><ellipse cx="33" cy="53" rx="10" ry="11" fill="#b8d92b"/><ellipse cx="67" cy="53" rx="10" ry="11" fill="#b8d92b"/><ellipse cx="33" cy="53" rx="4" ry="8"/><ellipse cx="67" cy="53" rx="4" ry="8"/><path d="M44 67h12l-6 7z" fill="#f58bab"/></svg><span id="lives">3</span></div>
+    <button id="pause" class="round" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
+  </div>
+  <div id="stage"></div>
+</section>
+
+<div id="veil" hidden>
+  <div id="dialog" class="scrolls" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="dialog-title">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-text"></p>
+    <ul id="help" hidden>
+      <li><b>Tap</b> where you want to shoot, or <b>hold and slide</b> to aim, then let go.</li>
+      <li><b>Tap Kizzy</b> to swap with the orb on her collar.</li>
+      <li>Match <b>three or more</b>. If the orbs on each side of a gap match, they snap together and can chain.</li>
+      <li>Fill the meter to stop new orbs, then clear the rest before they reach the gumdrop.</li>
+      <li>Shoot the <b>golden fish</b>, or shoot through gaps, for bonus points.</li>
+      <li>
+        <div id="powers">
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#ff3f86"/><path d="M19 11 9 20l10 9zM31 11 21 20l10 9z" fill="#fff"/></svg><span>Rolls the chain backwards</span>
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#168aff"/><g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><circle cx="20" cy="20" r="11"/><path d="M20 13v7l5 3"/></g></svg><span>Slows the chain down</span>
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#ff8a00"/><path d="m20 6 3 8 7-4-3 8 8 2-8 3 3 8-7-4-3 7-3-7-7 4 3-8-8-3 8-2-3-8 7 4z" fill="#fff"/></svg><span>Blows up nearby orbs</span>
+          <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#2ece42"/><g fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round"><circle cx="20" cy="20" r="7"/><path d="M20 7v8M20 25v8M7 20h8M25 20h8"/></g></svg><span>Laser aim and faster shots</span>
+        </div>
+      </li>
+    </ul>
+    <dl id="dialog-stats" hidden></dl>
+    <div id="dialog-sound" class="row" hidden>
+      <button class="toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button class="toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
+    </div>
+    <div id="dialog-buttons"></div>
+  </div>
+</div>
+
+<script src="js/path.js"></script>
+<script src="js/levels.js"></script>
+<script src="js/engine.js"></script>
+<script src="js/orbs.js"></script>
+<script src="js/kizzy.js"></script>
+<script src="js/scenery.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
