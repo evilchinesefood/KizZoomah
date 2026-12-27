@@ -26,7 +26,8 @@ function fireAt(e, d, color) {
 
 test('every track fits the screen, keeps its lanes apart and leaves Kizzy room', () => {
   for (const r of report()) {
-    assert.ok(r.laneGap >= 100, `${r.name} lanes are ${r.laneGap} apart`);
+    // Woven tracks may come closer beside a crossing, but orbs never overlap.
+    assert.ok(r.laneGap >= (LEVELS[r.id].weave ? 64 : 100), `${r.name} lanes are ${r.laneGap} apart`);
     assert.ok(r.kizzy >= 200, `${r.name} is ${r.kizzy} from Kizzy`);
     assert.ok(r.edge >= 52, `${r.name} is ${r.edge} from the edge`);
     assert.ok(r.chord >= 48, `${r.name} has a corner of ${r.chord}`);

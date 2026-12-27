@@ -114,6 +114,87 @@ const PHONE = devices['iPhone 14 Pro'];
       assert.equal(await page.textContent('#level'), 'Level 2-1');
       assert.equal(await page.textContent('#lives'), '3');
     },
+    async 'closing the game early does not undo a win or a loss'() {
+      const over = async (adv, how) => {
+        const { page } = await open({ adv, reached: 9 });
+        await page.tap('#continue');
+        await page.waitForTimeout(500);
+        await page.evaluate(how);
+        await page.waitForTimeout(150);
+        await page.reload();
+        await page.waitForTimeout(300);
+        return page;
+      };
+      const read = (page) => page.evaluate(() => MZ.debug.save);
+      const win = () => { const s = MZ.debug.engine.s; s.full = true; s.chains.forEach((c) => (c.balls = [])); };
+      const lose = () => { const e = MZ.debug.engine; e.s.chains[0].balls.at(-1).d = e.tracks[0].length; };
+      const [a, b, c] = await Promise.all([
+        over({ level: 2, score: 500, lives: 3 }, win),
+        over({ level: 2, score: 500, lives: 3 }, lose),
+        over({ level: 29, score: 500, lives: 3 }, win),
+      ]);
+      assert.equal((await read(a)).adv.level, 3);
+      assert.equal((await read(b)).adv.lives, 2);
+      const done = await read(c);
+      assert.ok(done.adv === null && done.best > 500, 'finishing the last level counts');
+      assert.ok(await c.isHidden('#continue'));
+    },
+    async 'an endless game leaves the adventure alone'() {
+      const { page } = await open({ adv: { level: 7, score: 9000, lives: 2 }, reached: 2 });
+      await page.tap('#continue');
+      await page.waitForTimeout(600);
+      await page.evaluate(() => MZ.debug.engine.score(50));
+      await page.tap('#pause');
+      await page.tap('#dialog-buttons button:last-child');
+      await page.tap('#endless');
+      await page.tap('.tile');
+      await page.waitForTimeout(400);
+      await page.tap('#pause');
+      await page.tap('#dialog-buttons button:last-child');
+      assert.match(await page.textContent('#continue-where'), /^Endless/);
+      await page.tap('#adventure');
+      await page.tap('.tile');
+      assert.equal(await page.textContent('#dialog-title'), 'Start over?');
+      await page.tap('#dialog-buttons button');
+      assert.equal(await page.textContent('#level'), 'Level 3-2');
+      assert.equal(await page.textContent('#score'), '9,050', 'right where it was left');
+    },
+    async 'each extra life is given once'() {
+      const { page } = await open({ adv: { level: 2, score: 49900, lives: 2 } });
+      await page.tap('#continue');
+      const seen = [];
+      for (let i = 0; i < 2; i++) {
+        await page.waitForTimeout(500);
+        await page.evaluate(() => MZ.debug.engine.score(200));
+        await page.waitForTimeout(120);
+        seen.push(await page.textContent('#lives'));
+        await page.evaluate(() => { const e = MZ.debug.engine; e.s.chains[0].balls.at(-1).d = e.tracks[0].length; });
+        await page.waitForSelector('#veil:not([hidden])', { timeout: 9000 });
+        await page.tap('#dialog-buttons button');
+      }
+      assert.deepEqual(seen, ['3', '2']);
+    },
+    async 'saves from the first version still load'() {
+      const old = await open({ adv: { level: 4, score: 7000, lives: 2 }, reached: 1, best: 7000 });
+      await old.page.tap('#continue');
+      await old.page.waitForTimeout(500);
+      const run = await old.page.evaluate(() => JSON.parse(JSON.stringify(MZ.debug.engine.s)));
+      const mid = await open({ music: true, sfx: false, reached: 1, best: 7000, endless: { 3: 900 }, adv: { level: 4, score: 7000, lives: 2 }, run });
+      assert.equal(await mid.page.textContent('#continue-where'), 'Lollipop Lagoon 2');
+      await mid.page.tap('#continue');
+      assert.equal(await mid.page.textContent('#dialog-title'), 'Welcome back');
+      const beaten = await open({ music: true, sfx: true, reached: 4, best: 60000, endless: {}, adv: null, run: null });
+      await beaten.page.tap('#adventure');
+      const open6 = await beaten.page.evaluate(() => [...document.querySelectorAll('.tile')].map((b) => !b.disabled));
+      assert.deepEqual(open6, [true, true, true, true, true, true, false, false, false, false], 'finishing the old game opens the sixth world');
+    },
+    async 'the score bar does not fire'() {
+      const { page } = await open({ adv: { level: 0, score: 0, lives: 3 } });
+      await page.tap('#continue');
+      await page.waitForTimeout(400);
+      await page.tap('#score');
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.shots.length), 0);
+    },
     async 'a whole level can be won by touch'() {
       const { page, touch } = await open();
       await page.tap('#adventure');
@@ -165,25 +246,36 @@ const PHONE = devices['iPhone 14 Pro'];
       }));
     },
   };
-  const results = await Promise.allSettled(Object.values(checks).map((f) => f()));
-  Object.keys(checks).forEach((name, i) => console.log(results[i].status === 'fulfilled' ? 'ok     ' : 'FAILED ', name, results[i].reason ? '\n        ' + results[i].reason.message.split('\n').slice(0, 6).join('\n        ') : ''));
+  // Optional argument: only the checks whose names contain it, or "speed".
+  const only = process.argv[2] || '';
+  const names = Object.keys(checks).filter((n) => n.includes(only));
+  const results = await Promise.allSettled(names.map((n) => checks[n]()));
+  names.forEach((name, i) => console.log(results[i].status === 'fulfilled' ? 'ok     ' : 'FAILED ', name, results[i].reason ? '\n        ' + results[i].reason.message.split('\n').slice(0, 6).join('\n        ') : ''));
 
-  // Frame cost on the busiest level, with the processor slowed four times.
-  const { page, cdp } = await open({ reached: 4, adv: { level: 14, score: 0, lives: 3 } });
-  await page.evaluate(() => MZ.debug.start(14, 'adventure'));
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
-  const cost = await page.evaluate(() => {
-    const { engine, view } = MZ.debug, times = [];
-    for (let i = 0; i < 240; i++) {
-      const a = performance.now();
-      engine.update(1 / 60);
-      view.drawFrame(1 / 60, engine);
-      times.push(performance.now() - a);
-    }
-    times.sort((x, y) => x - y);
-    return { typical: times[120].toFixed(1), slow: times[228].toFixed(1) };
-  });
-  console.log(`frame cost at 4x slowdown: ${cost.typical} ms typical, ${cost.slow} ms at the 95th percentile (16.7 is the budget)`);
+  // Work per frame on a busy level, with the processor slowed four times.
+  if (!only || only === 'speed') {
+    const { page, cdp } = await open({ reached: 9, adv: { level: 26, score: 0, lives: 3 } });
+    await page.evaluate(() => MZ.debug.start(26, 'adventure'));
+    await page.waitForTimeout(3000);
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+    const cost = await page.evaluate(async () => {
+      const { engine, view } = MZ.debug, times = [];
+      const draw = view.drawFrame, tick = engine.update;
+      let spent = 0;
+      engine.update = function (dt) { const a = performance.now(); tick.call(engine, dt); spent = performance.now() - a; };
+      view.drawFrame = function (...args) { const a = performance.now(); draw.apply(view, args); times.push(spent + performance.now() - a); };
+      for (let i = 0; i < 12; i++) { // a lively game: shots, combos and confetti
+        await new Promise((r) => setTimeout(r, 500));
+        engine.aimAt(Math.random() * 1000, Math.random() * 1600);
+        engine.shoot();
+        view.showAim = true;
+        if (i % 4 === 0) view.confetti();
+      }
+      times.sort((x, y) => x - y);
+      return { n: times.length, typical: times[times.length >> 1].toFixed(1), slow: times[Math.floor(times.length * 0.95)].toFixed(1) };
+    });
+    console.log(`work per frame at 4x slowdown: ${cost.typical} ms typical, ${cost.slow} ms at the 95th percentile, over ${cost.n} frames (16.7 is the budget)`);
+  }
   if (errors.length) console.log('PAGE ERRORS', [...new Set(errors)]);
   await browser.close();
   process.exit(results.some((r) => r.status === 'rejected') || errors.length ? 1 : 0);

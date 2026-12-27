@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>MariaZuma</title>
-<meta name="claude:search" content="A candy-colored marble shooter for phones, in the style of Zuma. Kizzy, a dark-coated cat on a frosted donut, fires shiny orbs into a rolling chain; match three or more before it reaches the hungry gumdrop. Fifteen adventure levels in five sweet-shop worlds, plus an endless mode. Tap or hold to aim, upright or sideways.">
+<meta name="claude:search" content="A candy-colored marble shooter for phones, in the style of Zuma. Kizzy, a dark-coated cat on a frosted donut, fires shiny orbs into a rolling chain; match three or more before it reaches the hungry gumdrop. Thirty adventure levels in ten sweet-shop worlds, plus an endless mode. Tap or hold to aim, upright or sideways.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="A candy-colored orb shooter for phones, starring Kizzy the cat.">
 <meta name="theme-color" content="#ffb7d5">
@@ -42,6 +42,7 @@
     <h2 id="pick-title">Adventure</h2>
   </header>
   <p id="pick-text"></p>
+  <button id="resume" hidden>Continue<small id="resume-where"></small></button>
   <div id="tiles"></div>
 </section>
 
@@ -84,12 +85,15 @@
 </div>
 
 <script src="js/path.js"></script>
+<script src="js/tracks.js"></script>
 <script src="js/levels.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/orbs.js"></script>
 <script src="js/kizzy.js"></script>
 <script src="js/scenery.js"></script>
 <script src="js/render.js"></script>
+<script src="js/synth.js"></script>
+<script src="js/songs.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/main.js"></script>
 </body>

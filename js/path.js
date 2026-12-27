@@ -49,16 +49,17 @@
 
   // Rounds off corners that would be too tight for a row of orbs.
   function relax(pts, passes) {
-    let cur = pts;
+    const n = pts.length;
+    let x = Float64Array.from(pts, (q) => q[0]), y = Float64Array.from(pts, (q) => q[1]);
+    let u = x.slice(), v = y.slice();
     for (let p = 0; p < passes; p++) {
-      const nxt = cur.map((q) => q.slice());
-      for (let i = 1; i < cur.length - 1; i++) {
-        nxt[i][0] = (cur[i - 1][0] + 2 * cur[i][0] + cur[i + 1][0]) / 4;
-        nxt[i][1] = (cur[i - 1][1] + 2 * cur[i][1] + cur[i + 1][1]) / 4;
+      for (let i = 1; i < n - 1; i++) {
+        u[i] = (x[i - 1] + 2 * x[i] + x[i + 1]) / 4;
+        v[i] = (y[i - 1] + 2 * y[i] + y[i + 1]) / 4;
       }
-      cur = nxt;
+      [x, u, y, v] = [u, x, v, y];
     }
-    return cur;
+    return Array.from(x, (q, i) => [q, y[i]]);
   }
 
   class Track {
@@ -71,12 +72,6 @@
       this.length = (pts.length - 1) * STEP;
       this.tunnels = (def.tunnels || []).map(([a, b]) => [a * this.length, b * this.length]);
       this.bridges = []; // stretches that pass over a tunnel
-      if (def.cross) {
-        for (const [low, high] of this.selfCrossings()) {
-          this.tunnels.push([low - 105, low + 105]);
-          this.bridges.push([high - 66, high + 66]);
-        }
-      }
       this.start = this.at(0);
       this.end = this.at(this.length);
     }
@@ -105,24 +100,16 @@
       return false;
     }
 
-    // Where the track runs over itself, as [earlier, later] distances. The
-    // earlier pass goes underground.
-    selfCrossings() {
-      const found = [], p = this.pts, J = 5;
-      for (let i = 0; i + J < p.length; i += J) {
-        const hits = this.crossings(p[i][0], p[i][1], p[i + J][0], p[i + J][1]);
-        const later = hits.find((d) => d > i * STEP + 200);
-        if (later) found.push([i * STEP, later]);
-      }
-      return found;
-    }
-
     // Distances along the track where the segment p->q crosses it.
     crossings(px, py, qx, qy) {
       const hits = [], p = this.pts, J = 5;
       const rx = qx - px, ry = qy - py;
+      const near = Math.hypot(rx, ry) + J * STEP;
       for (let i = 0; i + J < p.length; i += J) {
         const a = p[i], b = p[i + J];
+        // Too far away to cross here, or anywhere in the next stretch.
+        const away = Math.hypot(a[0] - px, a[1] - py) - near;
+        if (away > 0) { i += Math.floor(away / (J * STEP)) * J; continue; }
         const sx = b[0] - a[0], sy = b[1] - a[1];
         const den = rx * sy - ry * sx;
         if (Math.abs(den) < 1e-9) continue;
@@ -143,6 +130,37 @@
       return Math.sqrt(best);
     }
   }
+
+  // Where tracks cross, one strand dives under the other. Going along a strand
+  // it alternates under, over, under, so the whole thing looks woven.
+  MZ.weave = function (tracks) {
+    const J = 5, found = [];
+    tracks.forEach((t, ti) => {
+      for (let i = 0; i + J < t.pts.length; i += J) {
+        const p = t.pts[i], q = t.pts[i + J], d = i * STEP;
+        tracks.forEach((u, ui) => {
+          if (ui < ti) return;
+          for (const e of u.crossings(p[0], p[1], q[0], q[1])) {
+            if (ui === ti && e < d + 200) continue;
+            found.push({ a: [t, d + (J * STEP) / 2], b: [u, e] });
+          }
+        });
+      }
+    });
+    const visits = new Map(tracks.map((t) => [t, []]));
+    found.forEach((x) => { visits.get(x.a[0]).push([x.a[1], x]); visits.get(x.b[0]).push([x.b[1], x]); });
+    visits.forEach((list) => list.sort((m, n) => m[0] - n[0]));
+    for (const x of found) {
+      const [t, d] = x.a, [u, e] = x.b;
+      const turn = Math.abs(Math.sin(t.at(d).a - u.at(e).a)), cos = Math.sqrt(1 - turn * turn);
+      const half = (50 * (1 + cos)) / Math.max(0.35, turn); // where the lanes stop overlapping
+      const first = visits.get(t).findIndex((v) => v[1] === x && v[0] === d) % 2 === 0;
+      const [low, high] = first ? [x.a, x.b] : [x.b, x.a];
+      low[0].tunnels.push([low[1] - half - 12, low[1] + half + 12]);
+      high[0].bridges.push([high[1] - half - 4, high[1] + half + 4]);
+    }
+    return tracks;
+  };
 
   MZ.Track = Track;
   MZ.TRACK_STEP = STEP;

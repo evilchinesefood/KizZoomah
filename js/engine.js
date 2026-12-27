@@ -25,6 +25,8 @@
   const TREAT_LIFE = 12;
   const EXTRA_LIFE = 50000;
 
+  const spots = {}; // where treats can appear on each level
+
   class Engine {
     // opts: {mode: 'adventure' | 'endless', seed, state}
     constructor(levelId, opts) {
@@ -33,7 +35,7 @@
       this.tracks = MZ.tracksFor(levelId);
       this.events = [];
       this.acc = 0;
-      this.treatSpots = this.findTreatSpots();
+      this.treatSpots = spots[levelId] = spots[levelId] || this.findTreatSpots();
       this.s = opts.state || this.fresh(opts);
     }
 
@@ -184,15 +186,16 @@
       const pos = {};
       s.chains.forEach((chain, ci) => {
         const track = this.tracks[ci];
+        const reach = D * 0.95;
+        let clear = -Infinity; // orbs before this distance can't be near the line
         for (const b of chain.balls) {
-          if (this.hidden(track, b.d)) continue;
+          if (b.d < clear || this.hidden(track, b.d)) continue;
           track.at(b.d, pos);
           const dx = pos.x - kx, dy = pos.y - ky;
+          const off = Math.abs(dx * q - dy * c);
+          if (off >= reach) { clear = b.d + off - reach; continue; }
           const along = dx * c + dy * q;
           if (along < 60) continue;
-          const off = Math.abs(dx * q - dy * c);
-          const reach = D * 0.95;
-          if (off >= reach) continue;
           const at = along - Math.sqrt(reach * reach - off * off);
           if (at < best) { best = at; hit = { x: pos.x, y: pos.y, c: b.c }; }
         }
@@ -456,11 +459,13 @@
       let best = (D * 0.95) ** 2, at = null;
       s.chains.forEach((chain, ci) => {
         const track = this.tracks[ci];
+        let clear = -Infinity; // orbs before this distance are out of reach
         chain.balls.forEach((b, i) => {
-          if (this.hidden(track, b.d)) return;
+          if (b.d < clear || this.hidden(track, b.d)) return;
           track.at(b.d, pos);
           const h = (pos.x - shot.x) ** 2 + (pos.y - shot.y) ** 2;
           if (h < best) { best = h; at = { chain, track, i, x: pos.x, y: pos.y, a: pos.a }; }
+          else clear = b.d + Math.sqrt(h) - D;
         });
       });
       if (!at) return false;

@@ -21,6 +21,7 @@
       this.canvas = game;
       this.g = game.getContext('2d');
       this.t = 0;
+      this.sets = [];
       this.bits = []; // particles
       this.notes = []; // floating text
       this.banners = [];
@@ -67,7 +68,11 @@
       this.covers = level.loop ? null : MZ.paintCovers(level, tracks, view);
       this.coverBoxes = level.loop ? [] : this.boxes(tracks, view);
       if (!this.orbs || Math.abs(this.orbScale - k) > 0.001) {
-        this.orbs = new MZ.Orbs(R * k);
+        // Shading a set of orbs takes a moment, so the last few sizes are kept.
+        let set = this.sets.find((o) => Math.abs(o.k - k) <= 0.001);
+        if (!set) set = { k, orbs: new MZ.Orbs(R * k) };
+        this.sets = [set, ...this.sets.filter((o) => o !== set)].slice(0, 3);
+        this.orbs = set.orbs;
         this.orbScale = k;
       }
       this.twinkles = Array.from({ length: 26 }, () => [Math.random() * view.w, Math.random() * view.h, Math.random() * 6, 2.5 + Math.random() * 3]);

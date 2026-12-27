@@ -1,6 +1,7 @@
 // Plays levels automatically, to find rule bugs and to tune difficulty.
 // Usage: node tools/bot.js [games per level] [seconds between shots] [aim error in degrees]
 require('../js/path.js');
+require('../js/tracks.js');
 require('../js/levels.js');
 require('../js/engine.js');
 const { Engine, LEVELS, D } = globalThis.MZ;

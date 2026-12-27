@@ -315,7 +315,10 @@
           for (let i = -3; i <= 3; i++) dot(g, q[0] + Math.cos(n) * i * 17 * k, q[1] + Math.sin(n) * i * 17 * k, 13 * k);
         }
       });
-      track.bridges.forEach(([a, b]) => drawTrack(g, track, look, view, a, b));
+    });
+    // Every tunnel is down before any bridge crosses over it.
+    tracks.forEach((track) => track.bridges.forEach(([a, b]) => drawTrack(g, track, look, view, a, b)));
+    tracks.forEach((track) => {
       const s = view.toScreen(track.start.x, track.start.y);
       g.save();
       g.translate(s[0], s[1]);

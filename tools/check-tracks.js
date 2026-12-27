@@ -1,6 +1,7 @@
 // Measures every track (fit, spacing between lanes, clearance around Kizzy)
 // and writes an SVG contact sheet. Usage: node tools/check-tracks.js [out.svg]
 require('../js/path.js');
+require('../js/tracks.js');
 require('../js/levels.js');
 const { LEVELS, tracksFor, W, H } = globalThis.MZ;
 
@@ -52,15 +53,16 @@ if (require.main === module) {
   console.table(report());
   if (process.argv[2]) {
     const cells = LEVELS.map((l, i) => {
-      const x = (i % 5) * 1080, y = Math.floor(i / 5) * 1720;
+      const x = (i % 8) * 1080, y = Math.floor(i / 8) * 1720;
       const lines = tracksFor(l.id).map((t) => {
         const d = (from, to) => 'M' + t.pts.slice(from / 4, to / 4).filter((_, k) => k % 3 === 0).map((p) => p.map(Math.round).join(' ')).join('L');
         return `<path d="${d(0, t.length)}" fill="none" stroke="#e58" stroke-width="80"/>` +
           t.tunnels.map(([a, b]) => `<path d="${d(a, b)}" fill="none" stroke="#333" stroke-width="90"/>`).join('') +
+          t.bridges.map(([a, b]) => `<path d="${d(a, b)}" fill="none" stroke="#e58" stroke-width="80"/>`).join('') +
           `<circle cx="${t.start.x}" cy="${t.start.y}" r="50" fill="#2a2"/><circle cx="${t.end.x}" cy="${t.end.y}" r="50" fill="#a22"/>`;
       }).join('');
       return `<g transform="translate(${x},${y})"><rect width="1000" height="1600" fill="#fff"/>${lines}<circle cx="${l.kizzy[0]}" cy="${l.kizzy[1]}" r="130" fill="#334"/><text x="20" y="1680" font-size="70">${l.id} ${l.name}</text></g>`;
     });
-    require('fs').writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5400 5160" width="1350" height="1290"><rect width="5400" height="5160" fill="#ddd"/>${cells.join('')}</svg>`);
+    require('fs').writeFileSync(process.argv[2], `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 8640 6880" width="1728" height="1376"><rect width="8640" height="6880" fill="#ddd"/>${cells.join('')}</svg>`);
   }
 }
