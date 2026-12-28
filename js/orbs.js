@@ -1,46 +1,14 @@
-// Shiny candy orbs. Each one is shaded per pixel as a rolling sphere once, at
-// the size the phone needs, then stamped from a sprite sheet every frame.
-// Every colour also has its own pattern, so no orb is told apart by hue alone.
+// Sparkly pom-poms. Each colour has a distinct felt shape for matching by sight.
 (function (root) {
   const MZ = (root.MZ = root.MZ || {});
-  const FRAMES = 32; // covers half a turn; the patterns repeat after that
-
-  // base, deep shade, pattern colour, spark colour for particles
   const COLORS = [
-    { name: 'strawberry', base: [255, 38, 98], deep: [150, 0, 58], mark: [255, 214, 228], css: '#ff2662', glow: '#ff8fb2' },
-    { name: 'blueberry', base: [22, 138, 255], deep: [4, 44, 160], mark: [176, 236, 255], css: '#168aff', glow: '#8fd4ff' },
-    { name: 'lemon', base: [255, 205, 10], deep: [214, 112, 0], mark: [255, 250, 200], css: '#ffcd0a', glow: '#fff09a' },
-    { name: 'lime', base: [46, 206, 66], deep: [0, 104, 44], mark: [220, 255, 160], css: '#2ece42', glow: '#b4ff9a' },
-    { name: 'grape', base: [150, 58, 255], deep: [66, 8, 150], mark: [232, 200, 255], css: '#963aff', glow: '#d3a8ff' },
-    { name: 'pearl', base: [250, 246, 255], deep: [176, 160, 206], mark: [255, 190, 224], css: '#f4ecff', glow: '#ffffff' },
+    { name: 'strawberry', css: '#ff205c', deep: '#940634', glow: '#ff98b0' },
+    { name: 'blueberry', css: '#1186ff', deep: '#10278f', glow: '#8fdfff' },
+    { name: 'lemon', css: '#ffcb05', deep: '#cb5900', glow: '#fff697' },
+    { name: 'lime', css: '#26ce53', deep: '#00623e', glow: '#bdff89' },
+    { name: 'grape', css: '#a448ff', deep: '#500897', glow: '#e7aaff' },
+    { name: 'pearl', css: '#fff6ff', deep: '#9475b2', glow: '#ffffff' },
   ];
-
-  const smooth = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-  // How much of the pattern colour shows at longitude p, latitude y.
-  const PATTERNS = [
-    (p, y) => smooth(-0.15, 0.15, Math.sin(4 * p + 5.5 * y) - 0.35), // peppermint swirl
-    (p, y) => smooth(0.1, 0.02, Math.abs(y - 0.26 * Math.sin(4 * p)) - 0.1), // wave
-    (p, y) => { // polka dots
-      const u = (((p * 6) / Math.PI) % 2 + 2) % 2 - 1;
-      return smooth(0.5, 0.36, Math.hypot(u, y * 1.75)) + smooth(0.94, 0.985, Math.abs(y));
-    },
-    (p, y) => { // diamonds
-      const u = Math.abs(((((p * 4) / Math.PI) % 2) + 2) % 2 - 1);
-      return smooth(0.56, 0.44, u * 0.8 + Math.abs(y) * 0.95);
-    },
-    (p, y) => { // star
-      const u = (((p * 2) / Math.PI + 0.5) % 1 + 1) % 1 - 0.5;
-      const ax = u * 2.6, r = Math.hypot(ax, y), t = Math.atan2(ax, y);
-      return smooth(0.06, -0.04, r - (0.4 + 0.2 * Math.cos(5 * t)));
-    },
-    (p, y) => smooth(0.1, 0.02, Math.abs(Math.abs(y) - 0.42) - 0.09), // twin rings
-  ];
-
-  function hue(h) {
-    const f = (n) => { const k = (n + h * 6) % 6; return 1 - Math.max(0, Math.min(1, Math.min(k, 4 - k))); };
-    return [255 * (0.62 + 0.38 * f(5)), 255 * (0.62 + 0.38 * f(3)), 255 * (0.62 + 0.38 * f(1))];
-  }
 
   function canvas(w, h) {
     const c = document.createElement('canvas');
@@ -49,87 +17,81 @@
     return c;
   }
 
-  // One sheet per colour: rolling pattern only, with lighting added on top.
-  function sheet(ci, size) {
-    const cols = 8, c = canvas(size * cols, size * (FRAMES / cols));
-    const g = c.getContext('2d');
-    const { base, deep, mark } = COLORS[ci], pattern = PATTERNS[ci];
-    const r = size / 2 - 1;
-    for (let f = 0; f < FRAMES; f++) {
-      const turn = (f / FRAMES) * Math.PI;
-      const cs = Math.cos(turn), sn = Math.sin(turn);
-      const img = g.createImageData(size, size), px = img.data;
-      for (let j = 0; j < size; j++) {
-        for (let i = 0; i < size; i++) {
-          const x = (i + 0.5 - size / 2) / r, y = (j + 0.5 - size / 2) / r;
-          const rr = Math.hypot(x, y);
-          if (rr > 1 + 1 / r) continue;
-          const z = Math.sqrt(Math.max(0, 1 - x * x - y * y));
-          const ox = x * cs - z * sn, oz = x * sn + z * cs;
-          const p = Math.atan2(ox, oz);
-          const m = Math.max(0, Math.min(1, pattern(p, y))) * 0.86;
-          const edge = smooth(0.35, 1, rr); // glassy: richer toward the rim
-          const at = (j * size + i) * 4;
-          const tint = ci === 5 ? hue((((p / Math.PI) + y * 0.35) % 1 + 1) % 1) : mark;
-          for (let k = 0; k < 3; k++) {
-            const body = base[k] + (deep[k] - base[k]) * edge * 0.8;
-            const ink = tint[k] + (deep[k] - tint[k]) * edge * 0.45;
-            px[at + k] = body + (ink - body) * m;
-          }
-          px[at + 3] = 255 * Math.max(0, Math.min(1, (1 - rr) * r + 0.5));
-        }
-      }
-      g.putImageData(img, (f % cols) * size, Math.floor(f / cols) * size);
+  // The soft edge can brush the next toy without changing the collision radius.
+  // Paint once per colour and share across the title, boards and level previews.
+  function pom({ css, deep, glow }, index) {
+    const c = canvas(192, 192), g = c.getContext('2d');
+    g.translate(96, 96);
+    let seed = 4829 + index;
+    function random() {
+      seed = seed * 16807 % 2147483647;
+      return seed / 2147483647;
     }
+
+    // Work from the outer tufts inward. Bend each strand independently and
+    // alternate dark roots, fluffy yarn and a few straight foil streamers.
+    const yarn = [deep, css, css, glow];
+    g.lineCap = 'round';
+    g.fillStyle = deep;
+    g.beginPath();
+    g.arc(0, 0, 64, 0, 2 * Math.PI);
+    g.fill();
+    for (let ring = 6; ring >= 0; ring--) {
+      for (let i = 0; i < 36 + ring * 23; i++) {
+        const angle = i * 2.4 + random() * 0.18;
+        const foil = random() < 0.12;
+        const tip = ring * 10 + 11 + random() * 14 + (foil ? 7 : 0);
+        const root = tip - random() * 16 - 11, curl = random() * 24 - 12;
+        g.save();
+        g.rotate(angle);
+        g.strokeStyle = yarn[Math.floor(random() * yarn.length)];
+        g.lineWidth = 3 + random() * 5;
+        g.beginPath();
+        g.moveTo(root, curl);
+        g.quadraticCurveTo(tip - 8, -curl * 0.45, tip, 0);
+        g.stroke();
+        g.strokeStyle = foil ? '#fff' : css;
+        g.lineWidth = foil ? 2.6 : 2;
+        g.beginPath();
+        g.moveTo(tip - (foil ? 12 : 6), curl * 0.35);
+        g.lineTo(tip, 0);
+        g.stroke();
+        g.restore();
+      }
+    }
+    g.globalCompositeOperation = 'source-atop';
+    const shade = g.createRadialGradient(-17, -21, 3, 0, 0, 87);
+    shade.addColorStop(0, css + 'c0');
+    shade.addColorStop(0.6, css + '70');
+    shade.addColorStop(1, deep + 'b0');
+    g.fillStyle = shade;
+    g.fillRect(-96, -96, 192, 192);
+    g.globalCompositeOperation = 'source-over';
     return c;
   }
 
-  // Fixed lighting: shade low right, bounce light, and crisp window highlights.
-  function gloss(size) {
-    const c = canvas(size, size), g = c.getContext('2d');
-    const r = size / 2 - 1;
-    g.translate(size / 2, size / 2);
-    g.beginPath();
-    g.arc(0, 0, r + 0.3, 0, 7);
-    g.clip();
-
-    let q = g.createRadialGradient(-r * 0.3, -r * 0.38, r * 0.2, -r * 0.08, -r * 0.1, r * 1.16);
-    q.addColorStop(0, 'rgba(40,0,50,0)');
-    q.addColorStop(0.62, 'rgba(40,0,50,.05)');
-    q.addColorStop(1, 'rgba(40,0,50,.62)');
-    g.fillStyle = q;
-    g.fillRect(-r - 2, -r - 2, size + 4, size + 4);
-
-    q = g.createRadialGradient(r * 0.34, r * 0.5, 0, r * 0.34, r * 0.5, r * 0.62); // light through glass
-    q.addColorStop(0, 'rgba(255,255,255,.5)');
-    q.addColorStop(1, 'rgba(255,255,255,0)');
-    g.fillStyle = q;
-    g.fillRect(-r, -r, 2 * r, 2 * r);
-
-    g.lineWidth = r * 0.09; // bright rim
-    g.strokeStyle = 'rgba(255,255,255,.55)';
-    g.beginPath();
-    g.arc(0, 0, r * 0.9, 0.25, 1.45);
-    g.stroke();
-
-    q = g.createLinearGradient(0, -r * 0.9, 0, -r * 0.05); // big soft window
-    q.addColorStop(0, 'rgba(255,255,255,.98)');
-    q.addColorStop(1, 'rgba(255,255,255,.08)');
-    g.fillStyle = q;
-    g.save();
-    g.rotate(-0.5);
-    g.beginPath();
-    g.ellipse(0, -r * 0.53, r * 0.56, r * 0.32, 0, 0, 7);
-    g.fill();
-    g.restore();
-
-    g.fillStyle = '#fff'; // hot spots
-    g.beginPath();
-    g.ellipse(-r * 0.42, -r * 0.5, r * 0.15, r * 0.1, -0.7, 0, 7);
-    g.fill();
-    g.beginPath();
-    g.arc(r * 0.5, r * 0.56, r * 0.06, 0, 7);
-    g.fill();
+  // Keep the symbols upright as the yarn rolls beneath them.
+  function applique({ deep }, index) {
+    const c = canvas(192, 192), g = c.getContext('2d');
+    g.translate(96, 96);
+    const shapes = [
+      'M0 33 C-59 -5 -23 -46 0 -21 C23 -46 59 -5 0 33Z', // heart
+      'M0 -37 L31 0 L0 37 L-31 0Z', // diamond
+      'M0 -23 A23 23 0 1 0 0 23 A23 23 0 1 0 0 -23Z', // ring
+      'M-11 -30 H11 V-11 H30 V11 H11 V30 H-11 V11 H-30 V-11 H-11Z', // plus
+      'M0 -37 L11 -12 L36 -10 L16 7 L22 33 L0 19 L-22 33 L-16 7 L-36 -10 L-11 -12Z', // star
+      'M-28 -14 H28 M-28 14 H28', // twin bars
+    ];
+    const shape = new Path2D(shapes[index]);
+    const hollow = index === 2 || index === 5;
+    g.lineJoin = g.lineCap = 'round';
+    g.strokeStyle = deep;
+    g.lineWidth = hollow ? 26 : 12;
+    g.stroke(shape);
+    g.strokeStyle = g.fillStyle = index === 5 ? '#ff8fc1' : '#fff9ed';
+    g.lineWidth = hollow ? 14 : 3;
+    if (!hollow) g.fill(shape);
+    g.stroke(shape);
     return c;
   }
 
@@ -152,13 +114,13 @@
     return c;
   }
 
+  let toys, symbols;
   class Orbs {
     // radius: on-canvas radius in real pixels
     constructor(radius) {
       const size = Math.max(16, Math.min(150, Math.ceil(radius * 2) + 2));
-      this.size = size;
-      this.sheets = COLORS.map((_, i) => sheet(i, size));
-      this.gloss = gloss(size);
+      toys = toys || COLORS.map(pom);
+      symbols = symbols || COLORS.map(applique);
       this.sparks = COLORS.map((c) => sparkle(48, c.glow));
       this.gold = sparkle(48, '#ffe27a');
       const s = (this.shadow = canvas(size * 2, size * 2)), g = s.getContext('2d');
@@ -170,17 +132,20 @@
     }
 
     // roll: distance travelled in orb radii; a: direction of travel on screen
-    draw(g, color, x, y, r, roll, a) {
-      const s = this.size;
-      let f = Math.floor((((roll / Math.PI) % 1) + 1) % 1 * FRAMES) % FRAMES;
-      const c = Math.cos(a), q = Math.sin(a);
+    draw(g, color, x, y, r, roll, a, time = 0) {
+      const d = r * 1.17;
       g.save();
       g.translate(x, y);
       g.save();
-      g.transform(c, q, -q, c, 0, 0);
-      g.drawImage(this.sheets[color], (f % 8) * s, Math.floor(f / 8) * s, s, s, -r, -r, 2 * r, 2 * r);
+      g.rotate(a + roll);
+      g.drawImage(toys[color], -d, -d, d * 2, d * 2);
       g.restore();
-      g.drawImage(this.gloss, -r, -r, 2 * r, 2 * r);
+      g.drawImage(symbols[color], -d, -d, d * 2, d * 2);
+      const glint = this.sparks[color];
+      const pulse = Math.sin(time * 3 + color * 2 + a);
+      const big = r * (0.85 + 0.21 * pulse), small = r * (0.54 - 0.14 * pulse);
+      g.drawImage(glint, -r * 0.49 - big / 2, -r * 0.49 - big / 2, big, big);
+      g.drawImage(glint, r * 0.55 - small / 2, r * 0.36 - small / 2, small, small);
       g.restore();
     }
 

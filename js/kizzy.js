@@ -2,7 +2,6 @@
 (function (root) {
   const MZ = (root.MZ = root.MZ || {});
 
-  // Change these to match the real Kizzy more closely.
   const COAT = { dark: '#17131f', mid: '#2c2538', light: '#564a6b', edge: '#8d7fa8' };
   const EYES = { rim: '#5d7a12', main: '#b8d92b', glow: '#f3ff9a' };
   const NOSE = '#f58bab';
@@ -81,6 +80,39 @@
     g.restore();
   }
 
+  // Clip the stripes to the head while her cheeks puff up.
+  function markings(g) {
+    g.save();
+    g.clip();
+    g.fillStyle = COAT.dark;
+    g.beginPath();
+    g.moveTo(-7, -58);
+    g.quadraticCurveTo(-5, -32, 0, -23);
+    g.quadraticCurveTo(6, -35, 7, -58);
+    g.fill();
+    for (const side of [-1, 1]) {
+      g.save();
+      g.scale(side, 1);
+      g.beginPath();
+      g.moveTo(16, -57);
+      g.quadraticCurveTo(11, -44, 12, -31);
+      g.quadraticCurveTo(19, -44, 30, -51);
+      g.fill();
+      g.fillStyle = '#867697';
+      g.globalAlpha = 0.76;
+      g.beginPath();
+      g.moveTo(66, -13);
+      g.quadraticCurveTo(49, -2, 41, 8);
+      g.quadraticCurveTo(57, 2, 68, 2);
+      g.moveTo(74, 9);
+      g.quadraticCurveTo(55, 9, 38, 17);
+      g.quadraticCurveTo(53, 16, 64, 20);
+      g.fill();
+      g.restore();
+    }
+    g.restore();
+  }
+
   function face(g, o) {
     const puff = o.mood === 'scared' ? 1.05 : 1;
     ear(g, -1, o.twitch);
@@ -106,6 +138,7 @@
     g.lineTo(-62 * puff, 2);
     g.bezierCurveTo(-62, -30, -40, -56 * puff, 0, -54 * puff);
     g.fill();
+    markings(g);
     g.strokeStyle = COAT.edge; // light catching the top of her head
     g.globalAlpha = 0.3;
     g.lineWidth = 2.5;
@@ -119,13 +152,22 @@
     eye(g, -1, o);
     eye(g, 1, o);
 
-    g.fillStyle = COAT.light; // muzzle
-    g.globalAlpha = 0.5;
+    g.fillStyle = '#b8a7be'; // pale chin and whisker pads
     g.beginPath();
-    g.ellipse(-10, 25, 14, 11, 0.1, 0, 7);
-    g.ellipse(10, 25, 14, 11, -0.1, 0, 7);
+    g.ellipse(0, 35, 17, 10, 0, 0, 7);
     g.fill();
-    g.globalAlpha = 1;
+    for (const side of [-1, 1]) {
+      g.fillStyle = '#e2d5da';
+      g.beginPath();
+      g.ellipse(side * 10, 25, 16, 12, -side * 0.1, 0, 7);
+      g.fill();
+      g.fillStyle = '#846b81';
+      g.beginPath();
+      g.arc(side * 15, 21, 1.4, 0, 7);
+      g.moveTo(side * 20, 25);
+      g.arc(side * 20, 25, 1.4, 0, 7);
+      g.fill();
+    }
 
     if (o.mouth > 0.05) {
       g.fillStyle = '#5b1030';

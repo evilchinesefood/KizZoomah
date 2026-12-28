@@ -3,6 +3,7 @@
   const MZ = root.MZ;
   const $ = (id) => document.getElementById(id);
   const { WORLDS, LEVELS, Engine, EXTRA_LIFE } = MZ;
+  // Both URLs share an origin. Keep all existing saves, including mid-level runs.
   const KEY = 'mariazuma.v1';
   const LIVES = 3;
 
@@ -365,7 +366,7 @@
       } else {
         save.adv = null;
         results = {
-          title: 'You beat MariaZuma!', text: `All ${LEVELS.length} levels cleared. Kizzy is very proud of you.`,
+          title: 'You beat KizZoomah!', text: `All ${LEVELS.length} levels cleared. Kizzy is very proud of you.`,
           stats, buttons: [['Play Endless', () => goPick('endless')], home],
         };
       }

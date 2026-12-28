@@ -1,8 +1,8 @@
 {
-  "name": "mariazuma",
-  "version": "1.2.0",
+  "name": "kizzoomah",
+  "version": "1.3.0",
   "private": true,
-  "description": "A candy-colored orb shooter for phones, starring Kizzy the cat",
+  "description": "Match sparkly pom-poms with Kizzy the cat across 30 candy-colored levels",
   "scripts": {
     "test": "node --test test/*.test.js"
   }

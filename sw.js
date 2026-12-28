@@ -1,6 +1,6 @@
 // Keeps a copy of the game so it opens without a connection. The network is
 // always tried first, so a new version shows up on the next visit.
-const CACHE = 'mariazuma-v2';
+const CACHE = 'kizzoomah-v3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css',
   'js/path.js', 'js/tracks.js', 'js/levels.js', 'js/engine.js', 'js/orbs.js', 'js/kizzy.js',
@@ -14,7 +14,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.delete('mariazuma').then(() => self.clients.claim()));
+  e.waitUntil(self.clients.claim());
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);

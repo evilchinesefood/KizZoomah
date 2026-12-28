@@ -1,22 +1,22 @@
-# MariaZuma
+# KizZoomah
 
-**[Play MariaZuma in your browser](https://dev.jdayers.com/mariazuma/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
+**[Play KizZoomah in your browser](https://dev.jdayers.com/kizzoomah/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
 
-Kizzy the cat has a frosted donut for a perch, an orb in her paw and a spare on her collar. Shoot into the rolling chain to match three or more of the same color before it reaches the hungry gumdrop.
+Kizzy has a sparkly pom-pom in her paws and a spare on her collar. Shoot into the rolling chain to match three or more of the same color before it reaches the hungry gumdrop.
 
 | Lollipop Lagoon | Choosing a world | Starlight Sundae |
 | :---: | :---: | :---: |
-| ![Kizzy aims a red orb across a heart-shaped track](screenshots/lollipop-lagoon.png) | ![Adventure shows the three tracks in Cupcake Canyon](screenshots/cupcake-canyon.png) | ![A chain winds around a star with a golden fish beside the bottom point](screenshots/starlight-sundae.png) |
+| ![Kizzy aims a yellow pom-pom across a heart-shaped track](screenshots/lollipop-lagoon.png) | ![Adventure shows the three tracks in Cupcake Canyon](screenshots/cupcake-canyon.png) | ![A chain winds around a star with a golden fish near the lower left](screenshots/starlight-sundae.png) |
 
 ## How to play
 
-Fill the meter to stop new orbs from arriving, then clear the board. Try clearing a group between two orbs of the same color. They snap together across the gap and can start a second match. Shoot through a gap or hit the golden fish for bonus points.
+Fill the meter to stop new pom-poms from arriving, then clear the board. Try clearing a group between two pom-poms of the same color. They snap together across the gap and can start a second match. Shoot through a gap or hit the golden fish for bonus points.
 
 | Action | Touch | Mouse and keyboard |
 | --- | --- | --- |
 | Fire | Tap the target | Click the target |
 | Line up a shot | Hold and slide, then release | Move the mouse, then click |
-| Swap with the collar orb | Tap Kizzy | Right-click or press Space |
+| Swap with the collar pom-pom | Tap Kizzy | Right-click or press Space |
 | Cancel a shot | Slide back to Kizzy and release | Drag back to Kizzy and release |
 | Pause | Tap the pause button | Press P or Esc |
 
@@ -50,7 +50,7 @@ To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `cs
 | Worlds, level speeds and scoring targets | [levels.js](js/levels.js) |
 | Track shapes | [tracks.js](js/tracks.js) |
 | Matching, power-ups and scoring | [engine.js](js/engine.js) |
-| Orb colors and patterns | [orbs.js](js/orbs.js) |
+| Pom-pom colors and patterns | [orbs.js](js/orbs.js) |
 | Controls, menus and saves | [main.js](js/main.js) |
 | Six songs, instruments and sound levels | [songs.js](js/songs.js), [synth.js](js/synth.js), [audio.js](js/audio.js) |
 
@@ -84,4 +84,4 @@ python3 -c 'import http.server as h; h.ThreadingHTTPServer.request_queue_size = 
 
 ## Credits
 
-MariaZuma is a personal fan project inspired by Zuma, with no affiliation to PopCap or EA. The original artwork and audio are generated in code. [Fraunces](fonts/fraunces-LICENSE.txt) and [Outfit](fonts/outfit-LICENSE.txt) are distributed under the SIL Open Font License.
+KizZoomah is a personal fan project inspired by Zuma, with no affiliation to PopCap or EA. The original artwork and audio are generated in code. [Fraunces](fonts/fraunces-LICENSE.txt) and [Outfit](fonts/outfit-LICENSE.txt) are distributed under the SIL Open Font License.

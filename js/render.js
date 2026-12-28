@@ -69,7 +69,7 @@
       this.covers = level.loop ? null : MZ.paintCovers(level, tracks, view);
       this.coverBoxes = level.loop ? [] : this.boxes(tracks, view);
       if (!this.orbs || Math.abs(this.orbScale - k) > 0.001) {
-        // Shading a set of orbs takes a moment, so the last few sizes are kept.
+        // Reuse the last few sizes when rotating the phone.
         let set = this.sets.find((o) => Math.abs(o.k - k) <= 0.001);
         if (!set) set = { k, orbs: new MZ.Orbs(R * k) };
         this.sets = [set, ...this.sets.filter((o) => o !== set)].slice(0, 3);
@@ -166,7 +166,7 @@
           }
           this.banner({ back: 'Rewind!', slow: 'Slow down!', bomb: 'Boom!', aim: 'Laser eyes!' }[ev.kind], '#ff3f86', 0.9);
           break;
-        case 'full': this.joy = 2.5; this.banner('MariaZuma!', '#ff2f8e', 2); this.confetti(); break;
+        case 'full': this.joy = 2.5; this.banner('KizZoomah!', '#ff2f8e', 2); this.confetti(); break;
         case 'round': this.joy = 2; this.banner(`Round ${ev.n}!`, '#ff2f8e', 1.8); this.confetti(); break;
         case 'won': this.joy = 9; this.sweep = 0; this.confetti(); break;
         case 'lost': this.shake = calm.matches ? 0 : 1; break;
@@ -191,7 +191,7 @@
       g.globalAlpha = 1;
     }
 
-    drawOrb(c, x, y, r, roll, a) { this.orbs.draw(this.g, c, x, y, r, roll, a); }
+    drawOrb(c, x, y, r, roll, a) { this.orbs.draw(this.g, c, x, y, r, roll, a, calm.matches ? 0 : this.t); }
 
     drawFrame(dt, engine, title) {
       const g = this.g, v = this.view, k = v.scale;
@@ -247,7 +247,7 @@
       g.scale(k, k);
       MZ.drawKizzy(g, {
         angle, t: this.t, mood, mouth: this.mouth, push: this.push, cur, next, floor,
-        orb: (c, ox, oy, r) => this.orbs.draw(g, c, ox, oy, r, this.t * 0.6, angle),
+        orb: (c, ox, oy, r) => this.drawOrb(c, ox, oy, r, calm.matches ? 0 : this.t * 0.6, angle),
       });
       g.restore();
     }
