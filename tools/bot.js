@@ -7,9 +7,9 @@ require('../js/engine.js');
 const { Engine, LEVELS, D } = globalThis.MZ;
 
 // Picks an angle and says whether swapping first is better.
-function choose(e) {
+function choose(e, random = Math.random) {
   const s = e.s, [kx, ky] = e.level.kizzy;
-  let best = { value: -1, angle: Math.random() * Math.PI * 2, swap: false };
+  let best = { value: -1, angle: random() * Math.PI * 2, swap: false };
   const keep = s.angle;
   s.chains.forEach((chain, ci) => {
     const track = e.tracks[ci], balls = chain.balls;
@@ -27,7 +27,7 @@ function choose(e) {
       const chained = a > 0 && b < balls.length - 1 && balls[a - 1].c === balls[b + 1].c;
       const front = balls[i].d / track.length;
       const power = balls.slice(a, b + 1).some((o) => o.p) ? 8 : 0;
-      [s.cur, s.next].forEach((mine, k) => {
+      (s.zoom > 0 ? [c] : [s.cur, s.next]).forEach((mine, k) => {
         if (mine !== c) return;
         const value = (n >= 2 ? 20 + n + (chained ? 12 : 0) + power : 5 + n) + front * 6 - k;
         if (value > best.value) best = { value, angle: s.angle, swap: k === 1 };
@@ -41,18 +41,21 @@ function choose(e) {
 function play(levelId, opts) {
   const o = Object.assign({ every: 0.9, error: 1.5, seed: 1, mode: 'adventure', limit: 900 }, opts);
   const e = new Engine(levelId, { seed: o.seed, mode: o.mode });
-  const rnd = () => Math.random() + Math.random() - 1;
+  // Use a separate stream for taps so timing and aim are reproducible.
+  let seed = o.seed + 17;
+  const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  const rnd = () => random() + random() - 1;
   let wait = 1.5, peak = 0;
   while (e.s.t < o.limit && e.s.phase === 'play') {
     e.update(1 / 60);
     if (o.check) o.check(e);
     peak = Math.max(peak, e.danger());
     if ((wait -= 1 / 60) <= 0) {
-      const pick = choose(e);
+      const pick = choose(e, random);
       if (pick.swap) e.swap();
       e.s.angle = pick.angle + rnd() * o.error * Math.PI / 180;
       e.shoot();
-      wait = o.every * (0.7 + Math.random() * 0.6);
+      wait = o.every * (0.7 + random() * 0.6);
     }
     e.drain();
   }
@@ -76,6 +79,7 @@ function measure({ id, games, every, error, endless }) {
   return {
     level: l.name, win: Math.round((100 * wins.length) / games) + '%', stuck: r.filter((x) => !x.won && !x.lost).length,
     winTime: avg(wins.map((x) => x.t)), lossTime: avg(r.filter((x) => x.lost).map((x) => x.t)),
+    threeStars: wins.filter(x => x.t < l.ace && x.combo >= 2).length,
     score: avg(wins.map((x) => x.score)), danger: avg(r.map((x) => x.peak * 100)),
   };
 }

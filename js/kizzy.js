@@ -6,7 +6,148 @@
   const EYES = { rim: '#5d7a12', main: '#b8d92b', glow: '#f3ff9a' };
   const NOSE = '#f58bab';
   const EAR = '#c9698d';
-  const COLLAR = '#ff3f86';
+  const COLLARS = [
+    ['#ff3f86'], ['#35e9bd'], ['#b68bff'], ['#ff8a39', '#ffe764', '#ff8a39'],
+    ['#ff568e', '#ffe261', '#4af4c5', '#6aaeff', '#dc85ff'],
+  ];
+
+  function bead(g, x, y, r, color) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.arc(x, y, r, 0, 7);
+    g.fill();
+  }
+
+  function star(g, x, y, r) {
+    g.fillStyle = '#ffed83';
+    g.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5, d = i % 2 ? r * 0.48 : r;
+      g.lineTo(x + Math.sin(a) * d, y - Math.cos(a) * d);
+    }
+    g.fill();
+  }
+
+  function accessory(g, id, sway, look) {
+    if (!id) return;
+    g.save();
+    g.lineJoin = 'round';
+    g.lineWidth = 3;
+    if (id === 1) { // satin bow on the left ear
+      g.translate(-41, -49);
+      g.rotate(-0.43 + sway);
+      for (const s of [-1, 1]) {
+        g.save();
+        g.scale(s, 1);
+        g.fillStyle = '#ff478a';
+        g.strokeStyle = '#89174e';
+        g.beginPath();
+        g.moveTo(2, 0);
+        g.bezierCurveTo(24, -25, 28, -13, 24, 6);
+        g.quadraticCurveTo(22, 19, 2, 0);
+        g.fill();
+        g.stroke();
+        g.strokeStyle = '#ffbad5';
+        g.beginPath();
+        g.moveTo(10, 0);
+        g.lineTo(17, -4);
+        g.stroke();
+        g.restore();
+      }
+      bead(g, 0, 0, 8, '#a90c50');
+      bead(g, 0, -1, 6, '#ff92bd');
+      bead(g, -2, -3, 2, '#fff');
+    } else if (id === 2) { // daisy
+      g.translate(43, -52);
+      g.rotate(sway);
+      for (let i = 0; i < 8; i++) {
+        g.rotate(Math.PI / 4);
+        g.fillStyle = '#fffce8';
+        g.strokeStyle = '#ca96be';
+        g.lineWidth = 1.6;
+        g.beginPath();
+        g.ellipse(0, -13, 6, 10, 0, 0, 7);
+        g.fill();
+        g.stroke();
+      }
+      bead(g, 0, 0, 10, '#ed8218');
+      bead(g, 0, -1, 8, '#ffd541');
+      bead(g, -3, -4, 3, '#fffed2');
+    } else if (id === 3) { // jewelled crown
+      g.translate(-10 * Math.cos(look), -53);
+      g.rotate(-0.13 + sway);
+      g.fillStyle = '#ffce37';
+      g.strokeStyle = '#ad5325';
+      g.beginPath();
+      g.moveTo(-21, 6);
+      g.lineTo(-28, -22);
+      g.lineTo(-11, -12);
+      g.lineTo(0, -32);
+      g.lineTo(11, -12);
+      g.lineTo(28, -22);
+      g.lineTo(21, 6);
+      g.quadraticCurveTo(0, 10, -21, 6);
+      g.fill();
+      g.stroke();
+      for (const s of [-1, 0, 1]) bead(g, 28 * s, s ? -22 : -32, 4.6, '#fff193');
+      bead(g, 0, -4, 7, '#fff6b1');
+      bead(g, 0, -4, 5, '#fd3376');
+      bead(g, -1, -6, 1.6, '#fff');
+    } else if (id === 4) { // floppy witch hat
+      g.translate(-16 * Math.cos(look), -54);
+      g.rotate(0.2 + sway);
+      g.fillStyle = '#6333ae';
+      g.strokeStyle = '#341a5a';
+      g.beginPath();
+      g.moveTo(-28, 0);
+      g.bezierCurveTo(-19, -34, -7, -62, 26, -41);
+      g.quadraticCurveTo(8, -42, 28, 0);
+      g.fill();
+      g.stroke();
+      g.fillStyle = '#ff73ba';
+      g.fillRect(-23, -12, 46, 9);
+      g.fillStyle = '#975ee8';
+      g.beginPath();
+      g.ellipse(0, 0, 42, 8, 0, 0, 7);
+      g.fill();
+      g.stroke();
+      star(g, -3, -29, 10);
+      star(g, 24, -38, 6);
+      star(g, 9, -8, 7);
+    }
+    g.restore();
+  }
+
+  function collar(g, o) {
+    const colors = COLLARS[o.collar] || COLLARS[0];
+    let band = colors[0];
+    if (colors.length > 1) {
+      band = g.createLinearGradient(-40, 0, 40, 0);
+      colors.forEach((color, i) => band.addColorStop(i / (colors.length - 1), color));
+    }
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(-37, 42);
+    g.quadraticCurveTo(0, 63, 37, 42);
+    g.strokeStyle = '#55243e';
+    g.lineWidth = 16;
+    g.stroke();
+    g.strokeStyle = band;
+    g.lineWidth = 12;
+    g.stroke();
+    for (const s of [-1, 1]) {
+      if (o.collar === 2) star(g, s * 29, 46, 6);
+      else bead(g, s * 29, 46, 3.2, '#fff6de');
+    }
+    if (o.next != null) {
+      bead(g, 0, 60, 21, '#ffd54a');
+      o.orb(o.next, 0, 60, 17.5);
+    } else {
+      bead(g, 0, 59, 12, '#c27529');
+      bead(g, 0, 57, 10, '#ffba32');
+      star(g, 0, 57, 8);
+    }
+  }
 
   function ear(g, side, twitch) {
     g.save();
@@ -38,14 +179,18 @@
     const w = 17, h = 18 * o.open;
     g.save();
     g.translate(side * 25, -6);
-    if (o.mood === 'happy' || h < 3) {
+    if (o.mood === 'happy' || o.mood === 'lost' || h < 3) {
       g.strokeStyle = EYES.main;
       g.lineWidth = 5;
       g.lineCap = 'round';
       g.beginPath();
       if (o.mood === 'happy') g.arc(0, 7, 13, Math.PI * 1.15, Math.PI * 1.85);
-      else { g.moveTo(-13, 2); g.quadraticCurveTo(0, 8, 13, 2); }
+      else { g.moveTo(-13, 2); g.quadraticCurveTo(0, o.mood === 'lost' ? 15 : 8, 13, 2); }
       g.stroke();
+      if (o.mood === 'lost') {
+        bead(g, 11 * side, 15, 5, '#89deff');
+        bead(g, 11 * side - 1.5, 13, 1.7, '#fff');
+      }
       g.restore();
       return;
     }
@@ -59,19 +204,18 @@
     q.addColorStop(1, EYES.rim);
     g.fillStyle = q;
     g.fillRect(-22, -22, 44, 44);
-    const lx = Math.cos(o.look) * 5.5, ly = Math.sin(o.look) * 5.5;
+    const gaze = o.zoom ? 3 : o.aiming ? 7 : 5.5;
+    const lx = Math.cos(o.look) * gaze, ly = Math.sin(o.look) * gaze;
     g.fillStyle = '#0b0810';
     g.beginPath();
-    g.ellipse(lx, ly, o.mood === 'scared' ? 4.5 : 8.5, o.mood === 'scared' ? 8 : 13, 0, 0, 7);
+    g.ellipse(lx, ly, o.zoom ? 13 : o.mood === 'scared' ? 4.5 : o.aiming ? 6 : 8.5, o.mood === 'scared' ? 8 : 13, 0, 0, 7);
     g.fill();
     g.fillStyle = 'rgba(11,8,16,.28)';
     g.fillRect(-22, -22, 44, 11);
+    if (o.zoom) star(g, lx, ly, 11);
+    bead(g, lx - 5, ly - 6, 4.6, '#fff');
+    bead(g, lx + 4, ly + 5, 2.2, '#fff');
     g.restore();
-    g.fillStyle = '#fff';
-    g.beginPath();
-    g.arc(lx - 5, ly - 6, 4.6, 0, 7);
-    g.arc(lx + 4, ly + 5, 2.2, 0, 7);
-    g.fill();
     g.strokeStyle = COAT.dark;
     g.lineWidth = 2.5;
     g.beginPath();
@@ -115,8 +259,9 @@
 
   function face(g, o) {
     const puff = o.mood === 'scared' ? 1.05 : 1;
-    ear(g, -1, o.twitch);
-    ear(g, 1, 0);
+    const earTilt = o.mood === 'lost' ? 0.85 : o.mood === 'scared' ? 0.4 : o.aiming ? -0.14 : 0;
+    ear(g, -1, earTilt + o.twitch);
+    ear(g, 1, earTilt - o.twitch * 0.7);
 
     const q = g.createRadialGradient(-20, -34, 4, 0, -4, 78);
     q.addColorStop(0, COAT.light);
@@ -182,9 +327,14 @@
       g.strokeStyle = '#0b0810';
       g.lineWidth = 2.6;
       g.beginPath();
-      g.moveTo(-12, 27);
-      g.quadraticCurveTo(-7, 35, 0, 26);
-      g.quadraticCurveTo(7, 35, 12, 27);
+      if (o.mood === 'lost' || o.mood === 'scared') {
+        g.moveTo(-9, 35);
+        g.quadraticCurveTo(0, 24, 9, 35);
+      } else {
+        g.moveTo(-12, 27);
+        g.quadraticCurveTo(-7, 35, 0, 26);
+        g.quadraticCurveTo(7, 35, 12, 27);
+      }
       g.stroke();
     }
     g.fillStyle = NOSE;
@@ -209,6 +359,7 @@
         g.stroke();
       }
     }
+    accessory(g, o.accessory, o.twitch * 0.5, o.look);
   }
 
   function cushion(g, spin) {
@@ -250,17 +401,19 @@
     g.restore();
   }
 
-  function tail(g, t, side) {
+  function tail(g, t, side, o) {
     g.save();
     g.scale(side, 1);
-    const w = Math.sin(t * 1.8) * 14;
+    const excited = o.zoom || o.mood === 'happy';
+    const w = o.mood === 'lost' ? 40 : Math.sin(t * (excited ? 9 : o.aiming ? 5 : 1.8)) * (excited ? 30 : 14);
+    const tip = o.mood === 'lost' ? 35 : -26 + w * 0.7;
     for (const [width, color] of [[24, COAT.dark], [15, COAT.mid], [5, COAT.light]]) {
       g.strokeStyle = color;
       g.lineWidth = width;
       g.lineCap = 'round';
       g.beginPath();
       g.moveTo(34, 56);
-      g.bezierCurveTo(96, 76, 122, 20 + w, 92, -26 + w * 0.6);
+      g.bezierCurveTo(96, 76, 122, 20 + w, 92 - w * 0.34, tip);
       g.stroke();
     }
     g.restore();
@@ -293,47 +446,47 @@
     g.restore();
   }
 
-  // o: {angle, t, mood, mouth, push, orb(color, x, y, r), cur, next, bare, floor}
+  MZ.drawCollar = collar;
+  MZ.drawAccessory = accessory;
+
+  // o: {angle, t, mood, mouth, push, orb(color, x, y, r), cur, next, bare, floor,
+  //     collar, accessory, aiming, zoom, calm}
   // floor: no donut under her. bare: only her face.
   MZ.drawKizzy = function (g, o) {
-    const t = o.t;
-    const blink = t % 4.3 < 0.13 || t % 9.7 < 0.13;
+    const t = o.calm ? 1 : o.t;
+    const push = o.calm ? 0 : o.push || 0;
+    const dx = Math.cos(o.angle), dy = Math.sin(o.angle);
+    const blink = !o.aiming && !o.zoom && (t % 4.3 < 0.13 || t % 9.7 < 0.13);
+    const mood = o.mood || 'calm';
+    const happy = mood === 'happy', lost = mood === 'lost';
+    const bounce = o.calm ? 0 : happy ? Math.abs(Math.sin(t * 8)) * 6 : o.zoom ? Math.sin(t * 13) * 3 : 0;
+    const flick = t % 6 < 0.25 ? Math.sin((t % 6) * Math.PI * 8) * 0.19 : 0;
     const state = {
       look: o.angle,
-      mood: o.mood || 'calm',
-      open: blink ? 0 : o.mood === 'scared' ? 1.08 : 1,
-      twitch: t % 6 < 0.25 ? Math.sin(t * 40) * 0.14 : 0,
-      mouth: o.mouth || 0,
+      mood, zoom: o.zoom, aiming: o.aiming, accessory: o.accessory,
+      open: blink ? 0 : mood === 'scared' || o.zoom ? 1.08 : o.aiming ? 0.87 : 1,
+      twitch: flick + push * 0.28 + bounce * 0.03,
+      mouth: lost ? 0 : Math.max(o.mouth || 0, happy ? 0.55 + bounce * 0.05 : o.zoom ? 0.75 : 0),
     };
-    if (!o.bare) {
+    if (!o.bare && !o.portrait) {
       if (!o.floor) cushion(g, o.angle);
-      tail(g, t, Math.cos(o.angle) > 0 ? -1 : 1);
-      paws(g, o.angle, o.push || 0);
-    }
-    if (o.cur != null) {
-      const hold = MZ.HOLD / 1.2; // she is drawn at 1.2 scale on the board
-      o.orb(o.cur, Math.cos(o.angle) * hold, Math.sin(o.angle) * hold, MZ.R / 1.2);
+      tail(g, t, dx > 0 ? -1 : 1, o);
+      paws(g, o.angle, push);
     }
     g.save();
-    const breathe = 1 + Math.sin(t * 2.2) * 0.012;
-    g.translate(Math.cos(o.angle) * 7, Math.sin(o.angle) * 7 - 4);
-    g.scale(breathe * 0.92, breathe * 0.92);
+    const breathe = 1 + Math.sin(t * 2.2) * 0.018;
+    const lean = (o.aiming ? 9 : 7) - 9 * push;
+    g.translate(dx * lean, dy * lean - 4 - bounce + (lost ? 5 : 0));
+    g.rotate(dx * (o.aiming ? 0.11 : 0.045) + (lost ? -0.13 : 0));
+    g.scale(0.92 + push * 0.05, breathe * 0.92 - push * 0.06);
     face(g, state);
     g.restore();
     if (o.bare) return;
-    g.strokeStyle = COLLAR; // collar, with the next orb as her bell
-    g.lineWidth = 9;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(-30, 45);
-    g.quadraticCurveTo(0, 58, 30, 45);
-    g.stroke();
-    if (o.next != null) {
-      g.fillStyle = '#ffd54a';
-      g.beginPath();
-      g.arc(0, 61, 21, 0, 7);
-      g.fill();
-      o.orb(o.next, 0, 61, 17.5);
+    collar(g, o);
+    // The toy stays above ears and headwear, including when aiming straight up.
+    if (o.cur != null) {
+      const hold = MZ.HOLD / 1.2;
+      o.orb(o.cur, dx * hold, dy * hold, MZ.R / 1.2);
     }
   };
 })(window);

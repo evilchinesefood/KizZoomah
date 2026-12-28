@@ -9,6 +9,9 @@
     { name: 'grape', css: '#a448ff', deep: '#500897', glow: '#e7aaff' },
     { name: 'pearl', css: '#fff6ff', deep: '#9475b2', glow: '#ffffff' },
   ];
+  // The wildcard exists only in the renderer. Never add a seventh match colour.
+  const SPECTRUM = [COLORS[0], COLORS[2], COLORS[3], COLORS[1], COLORS[4]];
+  const TOYS = [...COLORS, { css: '#fff3cf', deep: '#411058', glow: '#fff7a8' }];
 
   function canvas(w, h) {
     const c = document.createElement('canvas');
@@ -19,7 +22,7 @@
 
   // The soft edge can brush the next toy without changing the collision radius.
   // Paint once per colour and share across the title, boards and level previews.
-  function pom({ css, deep, glow }, index) {
+  function pom({ css, deep }, index) {
     const c = canvas(192, 192), g = c.getContext('2d');
     g.translate(96, 96);
     let seed = 4829 + index;
@@ -30,7 +33,7 @@
 
     // Work from the outer tufts inward. Bend each strand independently and
     // alternate dark roots, fluffy yarn and a few straight foil streamers.
-    const yarn = [deep, css, css, glow];
+    const rainbow = index === COLORS.length;
     g.lineCap = 'round';
     g.fillStyle = deep;
     g.beginPath();
@@ -39,18 +42,21 @@
     for (let ring = 6; ring >= 0; ring--) {
       for (let i = 0; i < 36 + ring * 23; i++) {
         const angle = i * 2.4 + random() * 0.18;
+        // Wind different colours toward the centre like a pinwheel.
+        const dye = rainbow ? SPECTRUM[Math.floor(((angle + 0.16 * ring) / (Math.PI * 2) % 1) * SPECTRUM.length)] : COLORS[index];
         const foil = random() < 0.12;
         const tip = ring * 10 + 11 + random() * 14 + (foil ? 7 : 0);
         const root = tip - random() * 16 - 11, curl = random() * 24 - 12;
         g.save();
         g.rotate(angle);
-        g.strokeStyle = yarn[Math.floor(random() * yarn.length)];
+        const tone = random();
+        g.strokeStyle = tone < 0.25 ? dye.deep : tone < 0.75 ? dye.css : dye.glow;
         g.lineWidth = 3 + random() * 5;
         g.beginPath();
         g.moveTo(root, curl);
         g.quadraticCurveTo(tip - 8, -curl * 0.45, tip, 0);
         g.stroke();
-        g.strokeStyle = foil ? '#fff' : css;
+        g.strokeStyle = foil ? '#fff' : dye.css;
         g.lineWidth = foil ? 2.6 : 2;
         g.beginPath();
         g.moveTo(tip - (foil ? 12 : 6), curl * 0.35);
@@ -61,9 +67,9 @@
     }
     g.globalCompositeOperation = 'source-atop';
     const shade = g.createRadialGradient(-17, -21, 3, 0, 0, 87);
-    shade.addColorStop(0, css + 'c0');
-    shade.addColorStop(0.6, css + '70');
-    shade.addColorStop(1, deep + 'b0');
+    shade.addColorStop(0, css + (rainbow ? '50' : 'c0'));
+    shade.addColorStop(0.6, css + (rainbow ? '00' : '70'));
+    shade.addColorStop(1, deep + (rainbow ? '40' : 'b0'));
     g.fillStyle = shade;
     g.fillRect(-96, -96, 192, 192);
     g.globalCompositeOperation = 'source-over';
@@ -81,6 +87,7 @@
       'M-11 -30 H11 V-11 H30 V11 H11 V30 H-11 V11 H-30 V-11 H-11Z', // plus
       'M0 -37 L11 -12 L36 -10 L16 7 L22 33 L0 19 L-22 33 L-16 7 L-36 -10 L-11 -12Z', // star
       'M-28 -14 H28 M-28 14 H28', // twin bars
+      'M12 -41 L-31 6 H-6 L-14 41 L31 -8 H6Z', // Zoomies
     ];
     const shape = new Path2D(shapes[index]);
     const hollow = index === 2 || index === 5;
@@ -114,14 +121,32 @@
     return c;
   }
 
-  let toys, symbols;
+  // Bake the little curls once. A burst can scatter dozens in a single frame.
+  function thread({ css, deep, glow }) {
+    const c = canvas(48, 48), g = c.getContext('2d');
+    g.lineCap = 'round';
+    g.beginPath();
+    g.moveTo(5, 26);
+    g.bezierCurveTo(17, -11, 29, 58, 43, 19);
+    for (const [width, color] of [[10, deep], [7, css], [3, glow]]) {
+      g.lineWidth = width;
+      g.strokeStyle = color;
+      g.stroke();
+    }
+    return c;
+  }
+
+  let toys, symbols, threads;
   class Orbs {
     // radius: on-canvas radius in real pixels
     constructor(radius) {
       const size = Math.max(16, Math.min(150, Math.ceil(radius * 2) + 2));
-      toys = toys || COLORS.map(pom);
-      symbols = symbols || COLORS.map(applique);
-      this.sparks = COLORS.map((c) => sparkle(48, c.glow));
+      toys = toys || TOYS.map(pom);
+      symbols = symbols || TOYS.map(applique);
+      threads = threads || COLORS.map(thread);
+      this.tufts = toys;
+      this.threads = threads;
+      this.sparks = TOYS.map((c) => sparkle(48, c.glow));
       this.gold = sparkle(48, '#ffe27a');
       const s = (this.shadow = canvas(size * 2, size * 2)), g = s.getContext('2d');
       const q = g.createRadialGradient(size, size, size * 0.2, size, size, size * 0.72);
@@ -154,6 +179,7 @@
     }
   }
 
+  Orbs.RAINBOW = COLORS.length;
   MZ.Orbs = Orbs;
   MZ.COLORS = COLORS;
   MZ.makeCanvas = canvas;

@@ -25,6 +25,10 @@
     delete save.run;
     if (save.reached === 4 && !save.adv) save.reached = 5; // had finished it
   }
+  const { restore, award, total } = MZ.progress;
+  restore(save);
+  const stars = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+  const clock = t => Math.floor(t / 60) + ':' + String(Math.floor(t % 60)).padStart(2, '0');
   const store = () => { try { localStorage.setItem(KEY, JSON.stringify(save)); } catch (e) { /* private mode */ } };
 
   const view = new MZ.Renderer($('ground'), $('game'));
@@ -46,7 +50,7 @@
   // --- screens -------------------------------------------------------------
   function show(name) {
     screen = name;
-    for (const s of ['title', 'pick', 'play']) $(s).hidden = s !== name;
+    for (const s of ['title', 'pick', 'play', 'closet']) $(s).hidden = s !== name;
     document.body.dataset.screen = name;
     relayout();
   }
@@ -54,10 +58,15 @@
   function relayout() {
     if (screen === 'play' && engine) view.layout(engine.level, engine.tracks, $('stage').getBoundingClientRect());
     else if (screen === 'title') view.layout(MZ.TITLE, MZ.titleTracks(), $('art').getBoundingClientRect());
-    else layoutPick();
+    else if (screen === 'pick') layoutPick();
   }
 
   function dialog(o) {
+    $('rating').hidden = !o.rating;
+    if (o.rating) {
+      $('rating').textContent = stars(o.rating);
+      $('rating').setAttribute('aria-label', o.rating + ' out of 3 stars');
+    }
     $('dialog').className = o.kind || '';
     $('dialog-title').textContent = o.title;
     $('dialog-text').textContent = o.text || '';
@@ -101,7 +110,11 @@
       else if (save.reached) goPick('adventure');
       else { save.adv = newAdv(0); start(0, 'adventure'); }
     };
-    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : '';
+    view.collar = save.collar;
+    view.accessory = save.accessory;
+    view.showAim = false;
+    $('star-total').textContent = '★ ' + total(save) + ' / ' + LEVELS.length * 3;
+    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.0';
     show('title');
   }
 
@@ -123,10 +136,10 @@
     return b;
   };
 
-  function goPick(mode) {
+  function goPick(mode, selected) {
     const r = save.runs[mode];
     pick.mode = mode;
-    pick.id = r ? r.levelId : mode === 'adventure' && save.adv ? save.adv.level : firstOf(Math.min(save.reached, WORLD_COUNT - 1));
+    pick.id = selected ?? (r ? r.levelId : mode === 'adventure' && save.adv ? save.adv.level : firstOf(Math.min(save.reached, WORLD_COUNT - 1)));
     if (!$('worlds').firstChild) {
       WORLDS.forEach((w, i) => {
         const p = button('poster', () => { if (i !== LEVELS[pick.id].world) turnTo(i, true); });
@@ -173,12 +186,12 @@
     for (const i of [now, now + 1, now - 1]) {
       const p = pages[i];
       if (!p) continue;
-      const id = i === now ? pick.id : lookedAt(i), locked = i > save.reached, key = [id, locked, ...pick.size].join();
+      const id = i === now ? pick.id : lookedAt(i), locked = i > save.reached, key = [id, locked, save.collar, save.accessory, ...pick.size].join();
       if (p.shows === key) continue;
       p.shows = key;
       p.classList.toggle('locked', locked);
       p.innerHTML = locked ? LOCK : '';
-      p.prepend(MZ.poster(id, ...pick.size));
+      p.prepend(MZ.poster(id, ...pick.size, save.collar, save.accessory));
       painting = setTimeout(paintNear, 40);
       return;
     }
@@ -215,18 +228,23 @@
   // Everything around the picture: names, levels, and what the button does.
   function describe() {
     const l = LEVELS[pick.id], w = l.world, endless = pick.mode === 'endless', open = w <= save.reached;
+    const replay = !endless && save.stars[l.id] && l.id !== save.adv?.level;
     const run = save.runs[pick.mode], adv = save.adv, here = !endless && adv && LEVELS[adv.level].world === w;
     for (const m of ['adventure', 'endless']) $('mode-' + m).setAttribute('aria-selected', m === pick.mode);
     $('world-number').textContent = `World ${w + 1} of ${WORLD_COUNT}`;
     $('world-name').textContent = WORLDS[w].name;
     $('world-note').textContent = !open ? `Clear ${WORLDS[w - 1].name} to open this world.`
-      : endless ? 'One life, and it gets faster every round.' : 'Run out of lives and the world starts over.';
+      : endless ? 'One life, and it gets faster every round.' : `★ Clear   ·   ★ Combo ×2   ·   ★ Under ${clock(l.ace)}`;
     $('stops').replaceChildren(...LEVELS.filter((o) => o.world === w).map((o) => {
       const b = button('stop', () => { audio.play('tap'); pick.id = o.id; describe(); paintNear(); });
-      const done = w < save.reached || (here && o.id < adv.level), now = here && o.id === adv.level;
+      const now = here && o.id === adv.level;
       b.innerHTML = glyph(o.id) + '<div><b></b><span></span></div>';
       b.querySelector('b').textContent = `Level ${o.stage + 1}`;
-      b.querySelector('span').textContent = !open ? '' : endless ? (save.endless[o.id] ? num(save.endless[o.id]) : 'No score') : now ? 'Playing' : done ? 'Cleared' : 'New';
+      b.querySelector('span').textContent = !open ? '' : endless ? (save.endless[o.id] ? num(save.endless[o.id]) : 'No score') : save.stars[o.id] ? stars(save.stars[o.id]) : now ? 'Playing' : 'New';
+      if (!endless && save.stars[o.id]) {
+        b.querySelector('span').className = 'stars';
+        b.setAttribute('aria-label', 'Level ' + (o.stage + 1) + ', ' + save.stars[o.id] + ' of 3 stars');
+      }
       b.setAttribute('aria-pressed', o.id === pick.id);
       return b;
     }));
@@ -236,13 +254,14 @@
     });
     const go = !open ? ['Locked', '']
       : endless ? (run && run.levelId === l.id ? ['Continue', `Round ${run.round}, ${num(run.score)} points`] : ['Play', `Level ${l.stage + 1}`])
+        : replay ? [`Replay level ${l.stage + 1}`, 'Keep your Adventure save']
         : here ? ['Continue', `Level ${LEVELS[adv.level].stage + 1}, ${adv.lives} ${adv.lives === 1 ? 'life' : 'lives'} left`]
           : [w < save.reached ? 'Play again' : 'Play', 'From level 1'];
     $('go').disabled = !open;
     $('go-what').textContent = go[0];
     $('go-where').textContent = go[1];
     $('go-where').hidden = !go[1];
-    $('restart').hidden = !here || (adv.level === firstOf(w) && !run);
+    $('restart').hidden = endless || !open || (!replay && (!here || (adv.level === firstOf(w) && !run)));
   }
 
   // Starts afresh, asking first if that would replace a game in progress.
@@ -262,6 +281,7 @@
     audio.play('tap');
     const l = LEVELS[pick.id], run = save.runs[pick.mode];
     if (pick.mode === 'endless') { if (run && run.levelId === l.id) resume('endless'); else fresh('endless', l.id); }
+    else if (save.stars[l.id] && l.id !== save.adv?.level) start(l.id, 'replay');
     else if (save.adv && LEVELS[save.adv.level].world === l.world) resume('adventure');
     else fresh('adventure', firstOf(l.world));
   });
@@ -285,7 +305,8 @@
     view.joy = 0;
     view.gape = 0;
     view.showAim = false;
-    save.last = mode;
+    if (mode !== 'replay') save.last = mode;
+    $('star-time').hidden = mode === 'endless';
     if (!state) delete save.runs[mode];
     if (mode === 'adventure') save.reached = Math.max(save.reached, engine.level.world);
     store();
@@ -303,12 +324,13 @@
 
   function setPaused(yes) {
     paused = yes;
+    if (yes) { finger = null; queued = false; view.showAim = false; }
     audio.hush(yes);
     if (yes) audio.rolling(0);
   }
 
   function keepRun() {
-    if (engine && engine.s.phase === 'play') save.runs[engine.s.mode] = JSON.parse(JSON.stringify(engine.s));
+    if (engine && engine.s.phase === 'play' && engine.s.mode !== 'replay') save.runs[engine.s.mode] = JSON.parse(JSON.stringify(engine.s));
     store();
   }
 
@@ -323,11 +345,12 @@
     setPaused(true);
     keepRun();
     dialog({
-      title: title || 'Paused', sound: true, text: engine.level.name,
+      title: title || 'Paused', sound: true, text: engine.level.name, kind: 'break',
+      stats: engine.s.mode === 'endless' ? [] : [['Time', clock(engine.s.t)], ['Speed star', 'Under ' + clock(engine.level.ace)], ['Combo star', engine.s.bestCombo >= 2 ? '×2 reached' : 'Reach ×2']],
       buttons: [
         ['Keep playing', () => setPaused(false)],
         ['How to play', () => help(() => { setPaused(false); pause(); }), true],
-        ['Save and quit', goTitle, true],
+        [engine.s.mode === 'replay' ? 'Exit replay' : 'Save and quit', goTitle, true],
       ],
     });
   }
@@ -343,7 +366,21 @@
     const s = engine.s, adv = save.adv, { id, world } = engine.level;
     delete save.runs[s.mode];
     const combo = ['Best combo', 'x' + Math.max(1, s.bestCombo)], home = ['Home', goTitle, true];
-    if (s.mode === 'endless') {
+    const prize = award(save, s);
+    const result = prize ? {
+      rating: prize.count,
+      text: [prize.unlocked.length ? 'Unlocked ' + prize.unlocked.join(' and ') + '!' : '',
+        s.bestCombo < 2 ? 'Try a ×2 combo.' : '',
+        !s.timeBonus ? 'Finish under ' + clock(engine.level.ace) + ' for the speed star.' : ''].filter(Boolean).join(' '),
+    } : {};
+    if (s.mode === 'replay') {
+      results = {
+        title: prize ? 'Replay cleared!' : 'Try another shot!',
+        ...result,
+        stats: [['Best stars', stars(save.stars[id])], ['Time', clock(s.t)], combo],
+        buttons: [['Play again', () => start(id, 'replay')], ['Pick a level', () => { engine = null; goPick('adventure', id); }, true], home],
+      };
+    } else if (s.mode === 'endless') {
       const old = save.endless[id] || 0;
       if (s.score > old) save.endless[id] = s.score;
       results = {
@@ -354,19 +391,21 @@
     } else if (s.phase === 'won') {
       adv.score += s.score;
       save.best = Math.max(save.best, adv.score);
-      const next = LEVELS[id + 1], stats = [['Points', num(s.score - s.timeBonus)], ['Speed bonus', s.timeBonus ? num(s.timeBonus) : 'None'], combo, ['Total', num(adv.score)]];
+      const next = LEVELS[id + 1], stats = [['Time', clock(s.t)], ['Points', num(s.score - s.timeBonus)], ['Speed bonus', s.timeBonus ? num(s.timeBonus) : 'None'], combo, ['Total', num(adv.score)]];
       save.reached = Math.max(save.reached, next ? next.world : WORLDS.length);
       if (next) {
         adv.level = next.id;
         const moved = next.world > world;
         results = {
-          title: moved ? 'World cleared!' : 'Level cleared!', text: moved ? `Next stop: ${WORLDS[next.world].name}` : '',
+          title: moved ? 'World cleared!' : 'Level cleared!', ...result,
+          text: [result.text, moved ? `Next stop: ${WORLDS[next.world].name}` : ''].filter(Boolean).join(' '),
           stats, buttons: [['Next level', () => start(next.id, 'adventure')], home],
         };
       } else {
         save.adv = null;
         results = {
-          title: 'You beat KizZoomah!', text: `All ${LEVELS.length} levels cleared. Kizzy is very proud of you.`,
+          title: 'You beat KizZoomah!', ...result,
+          text: `All ${LEVELS.length} levels cleared. ${prize.total} stars earned! ${result.text}`,
           stats, buttons: [['Play Endless', () => goPick('endless')], home],
         };
       }
@@ -399,7 +438,18 @@
   function hud() {
     const s = engine.s, endless = s.mode === 'endless';
     put('score', num(base + s.score));
-    put('level', endless ? `Round ${s.round}` : tag(engine.level));
+    put('level', endless ? `Round ${s.round}` : s.mode === 'replay' ? 'Replay' : tag(engine.level));
+    const left = Math.ceil(engine.level.ace - s.t);
+    put('star-time', endless ? '' : left > 0 ? '★ ' + clock(left) : '☆');
+    $('star-time').classList.toggle('expired', left <= 0);
+    const zooming = s.zoom > 0;
+    $('meters').classList.toggle('active', zooming);
+    put('charge', zooming ? Math.ceil(s.zoom) + 's' : s.charge + '/' + MZ.ZOOM_MATCHES);
+    const zoomPct = zooming ? s.zoom / MZ.ZOOM_SECONDS : s.charge / MZ.ZOOM_MATCHES;
+    if (shown.zoom !== zoomPct) {
+      shown.zoom = zoomPct;
+      $('zoom-fill').style.transform = 'scaleX(' + zoomPct + ')';
+    }
     put('lives', String(endless && s.phase === 'lost' ? 0 : lives));
     const pct = s.full ? 100 : Math.min(100, (100 * s.fill) / engine.target());
     const key = pct.toFixed(1);
@@ -416,7 +466,7 @@
     for (const e of events) {
       if (e.x != null) e.pan = (view.view.toScreen(e.x, e.y)[0] / view.view.w - 0.5) * 1.2;
       view.react(e);
-      audio.play(e.type, e);
+      audio.play(e.type === 'zoom' ? 'purr' : e.type, e);
     }
     if (s.mode === 'adventure' && !results) { // each milestone counts once per adventure
       const adv = save.adv, due = Math.floor((base + s.score) / EXTRA_LIFE);
@@ -465,7 +515,7 @@
         engine.aimAt(p[0], p[1]);
       }
       view.showAim = !near;
-      if (finger) finger.cancel = near;
+      if (finger) { finger.cancel = near; if (near) finger.hold = 0; }
     }
   });
   stage.addEventListener('pointerup', (e) => {
@@ -475,7 +525,7 @@
     if (e.pointerType !== 'mouse') view.showAim = false;
     if (!live()) return;
     if (f.onKizzy) engine.swap(); // tap Kizzy to swap
-    else if (!f.cancel) fire(); // sliding back onto Kizzy calls the shot off
+    else if (!f.cancel && !f.rapid) fire(); // sliding back onto Kizzy calls the shot off
   });
   stage.addEventListener('pointercancel', () => { finger = null; view.showAim = false; });
   stage.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -483,6 +533,7 @@
   function fire() { if (!engine.shoot()) queued = { angle: engine.s.angle, t: 0.25 }; }
 
   root.addEventListener('keydown', (e) => {
+    if (screen === 'closet' && e.key === 'Escape') return goTitle();
     if (screen !== 'play' || !$('veil').hidden) return;
     if (e.key === 'Escape' || e.key === 'p') pause();
     if (e.key === ' ' && live()) { e.preventDefault(); engine.swap(); }
@@ -493,6 +544,16 @@
   document.addEventListener('dblclick', (e) => e.preventDefault());
 
   const press = (id, act) => $(id).addEventListener('click', () => { audio.play('tap'); act(); });
+  press('wardrobe', () => {
+    show('closet');
+    MZ.openWardrobe(save, look => {
+      Object.assign(save, look);
+      store();
+      audio.play('purr');
+      goTitle();
+    });
+  });
+  press('close-closet', goTitle);
   press('adventure', () => goPick('adventure'));
   press('endless', () => goPick('endless'));
   press('howto', () => help(nothing));
@@ -534,6 +595,11 @@
           if (engine.shoot()) queued = false;
           engine.s.angle = keep;
         } else queued = false;
+        // A deliberate hold starts rapid fire. Taps still fire exactly once.
+        if (finger && !finger.onKizzy && !finger.cancel && engine.s.zoom > 0) {
+          finger.hold = (finger.hold || 0) + dt;
+          if (finger.hold >= 0.28 && engine.shoot()) finger.rapid = true;
+        }
         handle(engine.drain());
         hud();
         const danger = engine.s.phase === 'play' ? engine.danger() : 0;

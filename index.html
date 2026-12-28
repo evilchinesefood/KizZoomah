@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=2.0.0">
 </head>
 <body data-screen="title">
 <canvas id="ground"></canvas>
@@ -27,6 +27,7 @@
     <button id="continue" class="main"><span id="continue-what">Play</span><small id="continue-where"></small></button>
     <button id="adventure" class="plain">Adventure</button>
     <button id="endless" class="plain">Endless</button>
+    <button id="wardrobe" class="plain"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M11 6a3 3 0 1 1 4 3v2l11 7v2H2v-2l12-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Dress Kizzy <span id="star-total"></span></button>
     <div class="row">
       <button class="icon toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
       <button class="icon toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
@@ -35,6 +36,26 @@
     <p id="best"></p>
   </div>
 </main>
+
+<section id="closet" class="screen scrolls" hidden aria-labelledby="closet-heading">
+  <header>
+    <button id="close-closet" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+    <h2 id="closet-heading">Dress Kizzy</h2>
+    <span id="closet-stars"></span>
+  </header>
+  <div id="mirror">
+    <canvas id="portrait" width="540" height="480" aria-hidden="true"></canvas>
+    <p id="look" aria-live="polite"></p>
+  </div>
+  <div id="outfits">
+    <h3>Collars</h3>
+    <div id="collar-choices" class="choices"></div>
+    <h3>Accessories</h3>
+    <div id="accessory-choices" class="choices"></div>
+    <p>Try on anything. Earn Adventure stars to keep it.</p>
+    <button id="wear" class="main"></button>
+  </div>
+</section>
 
 <section id="pick" class="screen" hidden>
   <header>
@@ -62,8 +83,12 @@
 
 <section id="play" class="screen" hidden>
   <div id="hud">
-    <div class="points"><span id="score">0</span><span id="level">Level 1-1</span></div>
-    <div id="meter" role="progressbar" aria-label="Meter" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+    <div class="points"><span id="score">0</span><span id="level">Level 1-1</span><span id="star-time" title="Time left for the speed star"></span></div>
+    <div id="meters">
+      <div id="meter" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
+      <div id="zoom-label"><b>Zoomies</b><span id="charge"></span></div>
+      <div id="zoom-meter"><div id="zoom-fill"></div></div>
+    </div>
     <div class="lives"><svg viewBox="0 0 100 100" role="img" aria-label="Lives"><path fill="#fff0ee" d="M10 58 14 12 38 26h24L86 12l4 46c0 22-18 34-40 34S10 80 10 58z"/><ellipse cx="33" cy="53" rx="10" ry="11" fill="#2a0a22"/><ellipse cx="67" cy="53" rx="10" ry="11" fill="#2a0a22"/><path d="M44 67h12l-6 7z" fill="#d42b62"/></svg><span id="lives">3</span></div>
     <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
   </div>
@@ -73,12 +98,15 @@
 <div id="veil" hidden>
   <div id="dialog" class="scrolls" role="dialog" tabindex="-1" aria-modal="true" aria-labelledby="dialog-title">
     <h2 id="dialog-title"></h2>
+    <div id="rating" hidden></div>
     <p id="dialog-text"></p>
     <ul id="help" hidden>
-      <li><b>Tap</b> where you want to shoot, or <b>hold and slide</b> to aim, then let go.</li>
+      <li><b>Tap</b> to shoot or <b>hold and slide</b> to see where your shot will land. A check means a match. Release to fire.</li>
       <li><b>Tap Kizzy</b> to swap the pom-poms in her paws and on her collar.</li>
       <li>Match <b>three or more</b>. Matching colors across a gap snap together for a combo.</li>
-      <li>Fill the meter to stop new pom-poms. Clear the rest before they reach the gumdrop.</li>
+      <li>Fill the gold meter to stop new pom-poms in Adventure. Clear the rest before they reach the gumdrop.</li>
+      <li><b>Zoomies!</b> Eight matches give Kizzy six seconds of rainbow shots that copy the color they hit. Hold and sweep to fire rapidly.</li>
+      <li><b>Earn stars</b> for clearing a level, a ×2 combo and beating the time goal in one run. Replay levels to dress Kizzy.</li>
       <li>Shoot the <b>golden fish</b>, or shoot through gaps, for bonus points.</li>
       <li>
         <div id="powers">
@@ -98,17 +126,19 @@
   </div>
 </div>
 
-<script src="js/path.js"></script>
-<script src="js/tracks.js"></script>
-<script src="js/levels.js"></script>
-<script src="js/engine.js"></script>
-<script src="js/orbs.js"></script>
-<script src="js/kizzy.js"></script>
-<script src="js/scenery.js"></script>
-<script src="js/render.js"></script>
-<script src="js/synth.js"></script>
-<script src="js/songs.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/main.js"></script>
+<script src="js/path.js?v=2.0.0"></script>
+<script src="js/tracks.js?v=2.0.0"></script>
+<script src="js/levels.js?v=2.0.0"></script>
+<script src="js/engine.js?v=2.0.0"></script>
+<script src="js/orbs.js?v=2.0.0"></script>
+<script src="js/kizzy.js?v=2.0.0"></script>
+<script src="js/scenery.js?v=2.0.0"></script>
+<script src="js/render.js?v=2.0.0"></script>
+<script src="js/synth.js?v=2.0.0"></script>
+<script src="js/songs.js?v=2.0.0"></script>
+<script src="js/audio.js?v=2.0.0"></script>
+<script src="js/progress.js?v=2.0.0"></script>
+<script src="js/wardrobe.js?v=2.0.0"></script>
+<script src="js/main.js?v=2.0.0"></script>
 </body>
 </html>

@@ -24,6 +24,7 @@
   const POWER_LIFE = 14;
   const TREAT_LIFE = 12;
   const EXTRA_LIFE = 50000;
+  const ZOOM_MATCHES = 8, ZOOM_SECONDS = 6;
 
   const spots = {}; // where treats can appear on each level
 
@@ -37,6 +38,9 @@
       this.acc = 0;
       this.treatSpots = spots[levelId] = spots[levelId] || this.findTreatSpots();
       this.s = opts.state || this.fresh(opts);
+      // Existing saves start with an empty meter. Never reroll the loaded toys.
+      this.s.charge ??= 0;
+      this.s.zoom ??= 0;
     }
 
     fresh(opts) {
@@ -155,12 +159,13 @@
       const s = this.s;
       if (s.phase !== 'play' || s.reload > 0) return false;
       const [kx, ky] = this.level.kizzy;
-      const v = SHOT_SPEED * (s.aim > 0 ? 1.5 : 1);
+      const rainbow = s.zoom > 0;
+      const v = SHOT_SPEED * (s.aim > 0 ? 1.5 : rainbow ? 1.3 : 1);
       const c = Math.cos(s.angle), q = Math.sin(s.angle);
-      s.shots.push({ id: s.id++, c: s.cur, x: kx + c * HOLD, y: ky + q * HOLD, vx: c * v, vy: q * v, gaps: [] });
+      s.shots.push({ id: s.id++, c: s.cur, rainbow, x: kx + c * HOLD, y: ky + q * HOLD, vx: c * v, vy: q * v, gaps: [] });
       s.cur = s.next;
       s.next = this.pickShooterColor();
-      s.reload = RELOAD;
+      s.reload = rainbow ? RELOAD / 2 : RELOAD;
       this.emit('shoot', { x: kx, y: ky });
       return true;
     }
@@ -177,7 +182,7 @@
       return on.length ? on[this.randInt(on.length)] : this.randInt(this.colors());
     }
 
-    // Where a shot fired now would first touch an orb (for the aiming guide).
+    // Quick line of sight for the bot, ignoring travel time.
     trace(maxDist) {
       const s = this.s;
       const [kx, ky] = this.level.kizzy;
@@ -203,6 +208,30 @@
       return { x: kx + c * best, y: ky + q * best, dist: best, hit };
     }
 
+    // Simulate this release on a private board. A ray alone misses moving
+    // targets, pulls across gaps, and other shots that land during flight.
+    preview() {
+      const s = this.s;
+      if (s.phase !== 'play') return null;
+      const state = {
+        ...s, treat: s.treat && { ...s.treat },
+        chains: s.chains.map(c => ({ ...c, balls: c.balls.map(b => ({ ...b })) })),
+        shots: s.shots.map(b => ({ ...b, gaps: b.gaps.slice() })),
+      };
+      const future = new Engine(s.levelId, { state });
+      while (state.reload > 0 && state.phase === 'play') future.tick(STEP);
+      future.probe = state.id;
+      if (!future.shoot()) return null;
+      // Even a diagonal shot across the entire board takes under one second.
+      for (let i = 0; i < 1 / STEP && state.phase === 'play'; i++) {
+        future.tick(STEP);
+        if (future.prediction) {
+          if (future.prediction.treat || future.prediction.match != null) break;
+        } else if (!state.shots.some(b => b.id === future.probe)) break;
+      }
+      return future.prediction || null;
+    }
+
     // --- simulation --------------------------------------------------------
 
     update(dt) {
@@ -224,6 +253,7 @@
       s.back = Math.max(0, s.back - dt);
       s.slow = Math.max(0, s.slow - dt);
       s.aim = Math.max(0, s.aim - dt);
+      s.zoom = Math.max(0, s.zoom - dt);
 
       s.chains.forEach((c, i) => this.tickChain(c, this.tracks[i], dt));
       this.tickShots(dt);
@@ -331,6 +361,7 @@
         const i = chain.balls.indexOf(b);
         if (i < 0) continue;
         const ok = this.tryMatch(chain, track, i, { depth: 0, gaps: b.gaps, shot: true });
+        if (b.id === this.probe) this.prediction.match = ok;
         if (!ok) s.streak = 0;
         delete b.gaps;
       }
@@ -364,6 +395,11 @@
         }
       }
       s.bestCombo = Math.max(s.bestCombo, how.depth + 1);
+      if (s.zoom === 0 && ++s.charge >= ZOOM_MATCHES) {
+        s.charge = 0;
+        s.zoom = ZOOM_SECONDS;
+        this.emit('zoom', {});
+      }
       this.emit('match', { x: mid.x, y: mid.y, c, n, points, depth: how.depth });
       this.score(points);
       this.remove(chain, track, new Set(balls.slice(a, b + 1)), how.depth);
@@ -478,17 +514,25 @@
       const w = Math.max(0, Math.min(1, room / D - 1));
       const side = ((1 + w) / 2) * D;
       const ball = {
-        id: shot.id, c: shot.c, w,
+        id: shot.id, c: shot.rainbow ? balls[at.i].c : shot.c, w,
         d: ahead ? prev.d + side : next.d - side,
         v: balls[at.i].v,
         hx: shot.x, hy: shot.y, ht: s.t, // where it hit, so it can glide in
         gaps: shot.gaps,
       };
       if (w === 1) ball.land = 1;
+      if (shot.id === this.probe) {
+        const [kx, ky] = this.level.kizzy;
+        this.prediction = {
+          x: shot.x, y: shot.y, dist: Math.hypot(shot.x - kx, shot.y - ky),
+          hit: { x: at.x, y: at.y, c: balls[at.i].c },
+          slot: this.where(at.track, ball.d), color: ball.c,
+        };
+      }
       balls.splice(idx, 0, ball);
       // Landing in a gap can cut a combo that was waiting to close there.
       if (next && next.combo && next.c !== ball.c) next.combo = 0;
-      this.emit('land', { x: shot.x, y: shot.y, c: shot.c });
+      this.emit('land', { x: shot.x, y: shot.y, c: ball.c });
       return true;
     }
 
@@ -531,6 +575,10 @@
     hitTreat(shot) {
       const s = this.s, t = s.treat;
       if (!t || Math.hypot(t.x - shot.x, t.y - shot.y) > 66) return false;
+      if (shot.id === this.probe) {
+        const [kx, ky] = this.level.kizzy;
+        this.prediction = { treat: true, x: t.x, y: t.y, dist: Math.hypot(t.x - kx, t.y - ky) };
+      }
       this.emit('treat', { x: t.x, y: t.y, points: 500 });
       s.treat = null;
       this.score(500);
@@ -611,6 +659,8 @@
   }
 
   MZ.Engine = Engine;
+  MZ.ZOOM_MATCHES = ZOOM_MATCHES;
+  MZ.ZOOM_SECONDS = ZOOM_SECONDS;
   MZ.EXTRA_LIFE = EXTRA_LIFE;
   MZ.HOLD = HOLD;
   MZ.POWERS = POWERS;

@@ -1,4 +1,4 @@
-# KizZoomah
+# KizZoomah 2.0
 
 **[Play KizZoomah in your browser](https://dev.jdayers.com/kizzoomah/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
 
@@ -6,21 +6,30 @@ Kizzy has a sparkly pom-pom in her paws and a spare on her collar. Shoot into th
 
 | Lollipop Lagoon | Choosing a world | Starlight Sundae |
 | :---: | :---: | :---: |
-| ![Kizzy aims a yellow pom-pom across a heart-shaped track](screenshots/lollipop-lagoon.png) | ![Adventure shows the three tracks in Cupcake Canyon](screenshots/cupcake-canyon.png) | ![A chain winds around a star with a golden fish near the lower left](screenshots/starlight-sundae.png) |
+| ![Kizzy previews a shot on a heart-shaped track](screenshots/lollipop-lagoon.png) | ![Adventure shows the three tracks in Cupcake Canyon](screenshots/cupcake-canyon.png) | ![Zoomies are active on the star track](screenshots/starlight-sundae.png) |
 
 ## How to play
 
-Fill the meter to stop new pom-poms from arriving, then clear the board. Try clearing a group between two pom-poms of the same color. They snap together across the gap and can start a second match. Shoot through a gap or hit the golden fish for bonus points.
+Fill the gold meter to stop new pom-poms from arriving, then clear the board. Try clearing a group between two pom-poms of the same color. They snap together across the gap and can start a second match. Shoot through a gap or hit the golden fish for bonus points.
 
 | Action | Touch | Mouse and keyboard |
 | --- | --- | --- |
 | Fire | Tap the target | Click the target |
 | Line up a shot | Hold and slide, then release | Move the mouse, then click |
+| Rapid fire during Zoomies | Hold and sweep | Hold the mouse button and sweep |
 | Swap with the collar pom-pom | Tap Kizzy | Right-click or press Space |
 | Cancel a shot | Slide back to Kizzy and release | Drag back to Kizzy and release |
 | Pause | Tap the pause button | Press P or Esc |
 
+**Aim** at the spot where a pom-pom will join the chain. The marker follows the moving track. A check means the shot will make a match if you release now. A gold ring marks a fish in the way.
+
+**Zoomies** start after eight matches, including chain reactions. For six seconds, Kizzy shoots rainbow pom-poms that take the color they hit. Hold to fire rapidly, slide to steer, and lift to stop. The rainbow meter counts down before it can charge again.
+
 **Adventure** takes you through 30 levels in ten worlds. Start with three lives and earn another every 50,000 points. If you run out, restart at the beginning of the current world.
+
+**Stars** reward a clear, a combo of ×2 or better, and finishing before the star timer runs out. Earn all three in one run. Adventure keeps your best rating on each track. Choose a cleared level to replay it without spending lives or changing your campaign score. A replay saves its stars when you win. Leaving it early ends that attempt.
+
+**[Dress Kizzy](screenshots/wardrobe.png)** lets you try all 25 combinations. Earn stars to unlock four more collars and four accessories. Choose **Wear this outfit** to keep your selection. Stars stay yours. Returning players get one star per level their old save shows they cleared.
 
 **Endless** gives you one life on any unlocked track. Each round gets faster. Try to beat your best score for that track without disturbing your Adventure save.
 
@@ -40,7 +49,7 @@ python3 -m http.server 8123 --bind 127.0.0.1
 
 Open [localhost on port 8123](http://localhost:8123/).
 
-To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play.
+To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play. Update the worker cache name, versioned CSS and JS links, title screen version and package version together.
 
 ## Change the game
 
@@ -51,6 +60,7 @@ To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `cs
 | Track shapes | [tracks.js](js/tracks.js) |
 | Matching, power-ups and scoring | [engine.js](js/engine.js) |
 | Pom-pom colors and patterns | [orbs.js](js/orbs.js) |
+| Stars, unlocks and outfit previews | [progress.js](js/progress.js), [wardrobe.js](js/wardrobe.js) |
 | Controls, menus and saves | [main.js](js/main.js) |
 | Six songs, instruments and sound levels | [songs.js](js/songs.js), [synth.js](js/synth.js), [audio.js](js/audio.js) |
 

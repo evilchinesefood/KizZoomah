@@ -5,6 +5,8 @@
   const { R, D } = MZ;
   const FONT = 'Fraunces, Georgia, serif';
   const calm = root.matchMedia ? root.matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const MAX_BITS = 420;
+  const RAINBOW = ['#ff2978', '#ffcb28', '#56f5ac', '#2bc2ff', '#a15dff'];
 
   // A closed ring of orbs around Kizzy for the title screen.
   const ringPoints = [];
@@ -31,7 +33,8 @@
       this.joy = 0;
       this.gape = 0;
       this.showAim = false;
-      this.angle = 0;
+      this.collar = 0;
+      this.accessory = 0;
     }
 
     // rect: the area (CSS pixels) the board must fit in. size: the whole
@@ -107,7 +110,7 @@
     spark(x, y, color, n, power, size) {
       const k = this.view.scale;
       if (calm.matches) n = Math.ceil(n / 3);
-      for (let i = 0; i < n && this.bits.length < 420; i++) {
+      for (let i = 0; i < n && this.bits.length < MAX_BITS; i++) {
         const a = Math.random() * 7, v = (0.25 + Math.random()) * power * k;
         this.bits.push({
           x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, c: color, t: 0,
@@ -115,7 +118,28 @@
         });
       }
     }
-    ring(x, y, color, size) { this.bits.push({ ring: true, x, y, vx: 0, vy: 0, c: color, t: 0, life: 0.4, r: size * this.view.scale }); }
+    ring(x, y, color, size) {
+      if (this.bits.length < MAX_BITS) this.bits.push({ ring: true, x, y, vx: 0, vy: 0, c: color, t: 0, life: 0.4, r: size * this.view.scale });
+    }
+    burst(x, y, color, depth) {
+      const k = this.view.scale;
+      this.ring(x, y, MZ.COLORS[color].css, 62);
+      if (calm.matches) return;
+      const start = Math.random() * Math.PI * 2;
+      // The curls scatter quickly, the heavier tufts arc down and bounce.
+      for (let i = 0; i < 6 && this.bits.length < MAX_BITS; i++) {
+        const tuft = i % 3 === 0;
+        const a = start + (i + Math.random() * 0.4) * Math.PI / 3;
+        const speed = (tuft ? 225 : 340) * (0.8 + Math.random() * 0.55) * k;
+        this.bits.push({
+          sprite: tuft ? this.orbs.tufts[color] : this.orbs.threads[color],
+          x, y, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed - 140 * k,
+          floor: tuft ? y + (36 + Math.random() * 48) * k : null,
+          r: (tuft ? 14 : 19) * k, spin: a, t: 0, life: tuft ? 0.75 : 0.46,
+        });
+      }
+      this.spark(x, y, color, depth ? 6 : 4, 365, depth ? 34 : 26);
+    }
     note(x, y, text, color, size) { this.notes.push({ x, y, text, color, size: size || 46, t: 0 }); }
     banner(text, color, life) {
       this.banners = this.banners.filter((b) => b.t < 0.35).slice(-1);
@@ -123,7 +147,8 @@
     }
     confetti() {
       const { w, h, scale: k } = this.view;
-      for (let i = 0; i < (calm.matches ? 20 : 110); i++) {
+      if (calm.matches) return;
+      for (let i = 0; i < 110 && this.bits.length < MAX_BITS; i++) {
         this.bits.push({
           paper: true, x: Math.random() * w, y: -Math.random() * h * 0.5, vx: (Math.random() - 0.5) * 160 * k, vy: (380 + Math.random() * 420) * k,
           c: i % 6, t: 0, life: 3, r: (9 + Math.random() * 9) * k, spin: Math.random() * 7,
@@ -140,8 +165,7 @@
         case 'land': this.spark(at[0], at[1], ev.c, 4, 170, 14); break;
         case 'pop':
           if (ev.hidden) break;
-          this.spark(at[0], at[1], ev.c, 9, 330);
-          this.ring(at[0], at[1], css(ev.c), 62);
+          this.burst(at[0], at[1], ev.c, ev.depth);
           break;
         case 'match':
           this.note(at[0], at[1], '+' + ev.points, css(ev.c), 44 + Math.min(40, ev.points / 12));
@@ -165,6 +189,10 @@
             this.ring(at[0], at[1], '#ffcd0a', 260);
           }
           this.banner({ back: 'Rewind!', slow: 'Slow down!', bomb: 'Boom!', aim: 'Laser eyes!' }[ev.kind], '#ff3f86', 0.9);
+          break;
+        case 'zoom':
+          this.banner('Zoomies!', '#9c32ec', 1.2);
+          this.ring(...this.view.toScreen(...this.level.kizzy), '#fff6b0', 192);
           break;
         case 'full': this.joy = 2.5; this.banner('KizZoomah!', '#ff2f8e', 2); this.confetti(); break;
         case 'round': this.joy = 2; this.banner(`Round ${ev.n}!`, '#ff2f8e', 1.8); this.confetti(); break;
@@ -210,7 +238,9 @@
       }
       if (title) this.titleScene(title);
       else if (engine) this.board(engine, dt);
-      this.effects(dt);
+      const aiming = engine && this.showAim && engine.s.phase === 'play';
+      this.effects(dt, aiming ? v.angle(engine.s.angle) : null);
+      if (aiming) this.guide(engine);
     }
 
     sprite(img, x, y, r, spin) {
@@ -240,13 +270,14 @@
       this.kizzy(kx, ky, 2.35, look, this.joy > 0 ? 'happy' : 'calm', 0, 1, true);
     }
 
-    kizzy(x, y, size, angle, mood, cur, next, floor) {
+    kizzy(x, y, size, angle, mood, cur, next, floor, zoom = false) {
       const g = this.g, k = this.view.scale * size;
       g.save();
       g.translate(x, y);
       g.scale(k, k);
       MZ.drawKizzy(g, {
         angle, t: this.t, mood, mouth: this.mouth, push: this.push, cur, next, floor,
+        collar: this.collar, accessory: this.accessory, zoom, aiming: this.showAim && !floor, calm: calm.matches,
         orb: (c, ox, oy, r) => this.drawOrb(c, ox, oy, r, calm.matches ? 0 : this.t * 0.6, angle),
       });
       g.restore();
@@ -311,27 +342,37 @@
       drawAll(over);
 
       if (s.treat) this.fish(s.treat);
-      if (this.showAim && s.phase === 'play') this.guide(engine);
 
       for (const shot of s.shots) {
         const [x, y] = v.toScreen(shot.x, shot.y);
         const a = v.angle(Math.atan2(shot.vy, shot.vx));
-        g.strokeStyle = MZ.COLORS[shot.c].glow;
-        g.globalAlpha = 0.6;
+        g.save();
+        g.translate(x, y);
+        g.rotate(a);
+        g.scale(k, k);
+        g.globalAlpha = 0.72;
         g.lineCap = 'round';
-        g.lineWidth = r * 1.3;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.lineTo(x - Math.cos(a) * 90 * k, y - Math.sin(a) * 90 * k);
-        g.stroke();
-        g.globalAlpha = 1;
-        this.drawOrb(shot.c, x, y, r, this.t * 12, a);
+        const trail = shot.rainbow ? RAINBOW : [MZ.COLORS[shot.c].glow];
+        g.lineWidth = 44 / trail.length;
+        for (let i = 0; i < trail.length; i++) {
+          const offset = (i - (trail.length - 1) / 2) * g.lineWidth;
+          g.strokeStyle = trail[i];
+          g.beginPath();
+          g.moveTo(0, offset);
+          g.lineTo(shot.rainbow ? -126 + Math.abs(offset) : -90, offset);
+          g.stroke();
+        }
+        if (shot.rainbow) this.sprite(this.orbs.gold, -96, -12, 32);
+        g.restore();
+        this.drawOrb(shot.rainbow ? MZ.Orbs.RAINBOW : shot.c, x, y, r, this.t * 12, a);
       }
 
-      const [kx, ky] = v.toScreen(this.level.kizzy[0], this.level.kizzy[1]);
-      const mood = s.phase === 'lost' || danger > 0.25 ? 'scared' : this.joy > 0 ? 'happy' : 'calm';
-      const busy = s.phase === 'play';
-      this.kizzy(kx, ky, 1.2, v.angle(s.angle), mood, busy ? s.cur : null, busy ? s.next : null);
+      const [kx, ky] = v.toScreen(...this.level.kizzy);
+      const busy = s.phase === 'play', zoom = busy && s.zoom > 0;
+      const mood = s.phase === 'lost' ? 'lost' : danger > 0.25 ? 'scared' : this.joy > 0 ? 'happy' : 'calm';
+      const cur = zoom ? MZ.Orbs.RAINBOW : s.cur;
+      if (zoom) this.halo(kx, ky, k);
+      this.kizzy(kx, ky, 1.2, v.angle(s.angle), mood, busy ? cur : null, busy ? s.next : null, false, zoom);
 
       if (this.sweep != null) { // sparkles race along the cleared track
         this.sweep += dt / 1.3;
@@ -344,48 +385,109 @@
       }
     }
 
+    halo(x, y, k) {
+      const g = this.g, step = 2 * Math.PI / RAINBOW.length;
+      g.save();
+      g.translate(x, y);
+      g.scale(k, k);
+      if (!calm.matches) g.rotate(this.t * 1.35);
+      g.lineCap = 'round';
+      g.lineWidth = 15;
+      for (const color of RAINBOW) {
+        g.strokeStyle = color;
+        g.beginPath();
+        g.arc(0, 0, 127, 0, step);
+        g.stroke();
+        this.sprite(this.orbs.gold, 132, 0, 31);
+        g.rotate(step);
+      }
+      g.restore();
+    }
+
     guide(engine) {
       const g = this.g, v = this.view, k = v.scale, s = engine.s;
-      const hit = engine.trace(2000), laser = s.aim > 0;
-      const [kx, ky] = this.level.kizzy;
-      const reach = laser ? hit.dist : Math.min(hit.dist, 620);
-      const c = Math.cos(s.angle), q = Math.sin(s.angle);
-      const a = v.toScreen(kx + c * 165, ky + q * 165), b = v.toScreen(kx + c * hit.dist, ky + q * hit.dist);
+      const hit = engine.preview(), laser = s.aim > 0;
+      const reach = hit ? hit.dist : laser ? 2000 : 620;
+      const color = hit?.color ?? s.cur;
+      const ink = color === 5 ? '#9566b6' : MZ.COLORS[color].css;
+      const angle = v.angle(s.angle);
+
+      // The ray ends where the shot makes contact. A short leader points
+      // from there to the slot where the moving chain will accept the toy.
+      g.save();
+      g.translate(...v.toScreen(...this.level.kizzy));
+      g.scale(k, k);
+      g.rotate(angle);
       if (laser) {
-        for (const [w, color, al] of [[20, MZ.COLORS[s.cur].css, 0.35], [7, '#fff', 0.95]]) {
-          g.globalAlpha = al;
-          g.strokeStyle = color;
-          g.lineWidth = w * k;
-          g.lineCap = 'round';
-          g.beginPath();
-          g.moveTo(a[0], a[1]);
-          g.lineTo(b[0], b[1]);
-          g.stroke();
-        }
+        g.lineCap = 'round';
+        g.beginPath();
+        g.moveTo(155, 0);
+        g.lineTo(reach, 0);
+        g.strokeStyle = ink;
+        g.lineWidth = 20;
+        g.globalAlpha = 0.7;
+        g.stroke();
+        g.strokeStyle = '#fff';
+        g.lineWidth = 7;
         g.globalAlpha = 1;
-        if (hit.hit) {
-          const h = v.toScreen(hit.hit.x, hit.hit.y);
-          g.strokeStyle = '#fff';
-          g.lineWidth = 6 * k;
+        g.stroke();
+      } else {
+        g.strokeStyle = '#fff';
+        g.lineWidth = 4;
+        const drift = calm.matches ? 0 : (this.t * 110) % 40;
+        for (let d = 177 + drift; d < reach - 4; d += 40) {
+          g.globalAlpha = hit ? 0.9 : Math.max(0.1, 1 - (d - 175) / 450);
+          g.fillStyle = s.zoom > 0 ? RAINBOW[Math.floor(d / 40) % RAINBOW.length] : ink;
           g.beginPath();
-          g.arc(h[0], h[1], (40 + 4 * Math.sin(this.t * 10)) * k, 0, 7);
+          g.arc(d, 0, 9, 0, 7);
+          g.fill();
           g.stroke();
         }
-        return;
       }
-      for (let d = 175 + ((this.t * 130) % 40); d < reach; d += 40) {
-        const p = v.toScreen(kx + c * d, ky + q * d);
-        g.globalAlpha = Math.max(0.15, 1.15 - (d - 175) / 500);
-        g.fillStyle = '#fff';
+      g.restore();
+      if (!hit) return;
+
+      const target = hit.treat ? hit : hit.slot;
+      const [x, y] = v.toScreen(target.x, target.y);
+      const [ax, ay] = v.toScreen(hit.x, hit.y);
+      g.save();
+      g.translate(x, y);
+      g.scale(k, k);
+      g.lineCap = g.lineJoin = 'round';
+      if (!hit.treat) {
         g.beginPath();
-        g.arc(p[0], p[1], 14 * k, 0, 7);
-        g.fill();
-        g.fillStyle = s.cur === 5 ? '#b49ad0' : MZ.COLORS[s.cur].css;
-        g.beginPath();
-        g.arc(p[0], p[1], 10 * k, 0, 7);
-        g.fill();
+        g.moveTo((ax - x) / k, (ay - y) / k);
+        g.lineTo(0, 0);
+        g.lineWidth = 12;
+        g.strokeStyle = '#411533';
+        g.stroke();
+        g.lineWidth = 6;
+        g.strokeStyle = '#fff';
+        g.stroke();
       }
-      g.globalAlpha = 1;
+      // Contrast both bright and dark tracks. A tick also works without colour.
+      g.beginPath();
+      g.arc(0, 0, hit.treat ? 53 : 20, 0, Math.PI * 2);
+      g.strokeStyle = '#411533';
+      g.lineWidth = 12;
+      g.stroke();
+      g.strokeStyle = hit.treat ? '#ffdd4f' : '#fff';
+      g.lineWidth = 6;
+      g.stroke();
+      if (!hit.treat) {
+        g.fillStyle = hit.match ? '#6affc6' : ink;
+        g.fill();
+        if (hit.match) {
+          g.strokeStyle = '#103848';
+          g.lineWidth = 6;
+          g.beginPath();
+          g.moveTo(-11, 0);
+          g.lineTo(-3, 8);
+          g.lineTo(11, -8);
+          g.stroke();
+        }
+      }
+      g.restore();
     }
 
     badge(b, x, y, r) {
@@ -473,7 +575,7 @@
       g.restore();
     }
 
-    effects(dt) {
+    effects(dt, aimAngle) {
       const g = this.g, v = this.view, k = v.scale;
       const keep = [];
       for (const b of this.bits) {
@@ -488,8 +590,18 @@
           g.strokeStyle = b.c;
           g.lineWidth = 12 * k * (1 - q);
           g.beginPath();
-          g.arc(b.x, b.y, b.r * (0.4 + 0.75 * Math.sqrt(q)), 0, 7);
+          g.arc(b.x, b.y, b.r * (calm.matches ? 0.6 : 0.4 + 0.75 * Math.sqrt(q)), 0, 7);
           g.stroke();
+        } else if (b.sprite) {
+          b.vx *= 1 - dt * 2.5;
+          b.vy += 1380 * k * dt;
+          if (b.floor != null && b.y >= b.floor) {
+            b.y = b.floor;
+            b.floor = null;
+            b.vy *= -0.46;
+          }
+          g.globalAlpha = Math.min(1, (1 - q) * 2.6);
+          this.sprite(b.sprite, b.x, b.y, b.r * (1 - q * q * 0.6), b.spin + q * 7);
         } else if (b.paper) {
           g.globalAlpha = q > 0.8 ? (1 - q) * 5 : 1;
           g.save();
@@ -528,17 +640,22 @@
         const mid = this.level.loop ? [v.w / 2, v.h / 2] : v.toScreen(500, 800);
         const kiz = v.toScreen(this.level.kizzy[0], this.level.kizzy[1]);
         const up = Math.abs(mid[1] - kiz[1]) < 260 * k ? -230 * k : 0; // keep off Kizzy
-        const grow = b.t < 0.14 ? b.t / 0.14 : 1 + 0.12 * Math.max(0, 1 - (b.t - 0.14) * 6);
-        const size = Math.min(118 * k, (v.wide ? 1500 : 940) * k / (b.text.length * 0.68)) * grow;
-        this.text(b.text, mid[0], mid[1] + up - i * 120 * k, size, b.color, b.t > b.life - 0.3 ? (b.life - b.t) / 0.3 : 1);
+        const grow = calm.matches ? 1 : b.t < 0.14 ? b.t / 0.14 : 1 + 0.12 * Math.max(0, 1 - (b.t - 0.14) * 6);
+        const size = Math.min((aimAngle == null ? 118 : 68) * k, (v.wide ? 1500 : 940) * k / (b.text.length * 0.68)) * grow;
+        // While aiming, tuck banners along the opposite edge of the board.
+        const side = Math.sin(aimAngle) > 0 ? -1 : 1;
+        const y = aimAngle == null ? mid[1] + up - i * 120 * k : mid[1] + side * ((v.wide ? 440 : 740) - i * 82) * k;
+        this.text(b.text, mid[0], y, size, b.color, b.t > b.life - 0.3 ? (b.life - b.t) / 0.3 : 1);
       });
     }
   }
 
   // A still of a level a few seconds in, for the level browser.
   let painter = null;
-  MZ.poster = function (id, width, height) {
+  MZ.poster = function (id, width, height, collar = 0, accessory = 0) {
     painter = painter || new Renderer(document.createElement('canvas'), document.createElement('canvas'));
+    painter.collar = collar;
+    painter.accessory = accessory;
     const e = new MZ.Engine(id, { seed: id + 1 }), pad = Math.min(width, height) * 0.035;
     e.s.powerIn = e.s.treatIn = 1e9;
     for (let i = 0; i < 240; i++) e.update(1 / 60);

@@ -161,3 +161,128 @@ test('every level can be won and none gets stuck', () => {
     assert.ok(wins.every((r) => r.won || r.lost), `${l.name} got stuck`);
   }
 });
+
+test('preview agrees with real moving shots on all 30 levels and leaves the state untouched', () => {
+  for (const l of LEVELS) {
+    const e = new Engine(l.id, { seed: 1025 });
+    run(e, 5);
+    const c = e.s.chains[0];
+    const visible = c.balls.filter(b => !e.hidden(e.tracks[0], b.d));
+    const p = e.tracks[0].at(visible.at(-3).d);
+    e.aimAt(p.x, p.y);
+    if (l.id % 2) e.s.zoom = 3;
+    const before = JSON.stringify(e.s);
+    const prediction = e.preview();
+    assert.equal(JSON.stringify(e.s), before);
+    assert.deepEqual(e.drain(), []);
+    assert.ok(prediction && prediction.slot, l.name);
+    const id = e.s.id;
+    assert.ok(e.shoot());
+    let landed;
+    for (let i = 0; i < 120 && !landed; i++) {
+      e.tick(1 / 120);
+      landed = e.drain().find(o => o.type === 'land');
+    }
+    assert.equal(landed.c, prediction.color);
+    assert.equal(landed.x, prediction.x);
+    assert.equal(landed.y, prediction.y);
+    const ci = e.s.chains.findIndex(chain => chain.balls.some(b => b.id === id));
+    assert.deepEqual(e.where(e.tracks[ci], e.s.chains[ci].balls.find(b => b.id === id).d), prediction.slot);
+    const matched = run(e, 0.23).some(o => o.type === 'match' && o.depth === 0);
+    assert.equal(prediction.match, matched, l.name);
+  }
+});
+
+test('the guide recognizes a golden fish that will intercept a shot, and open air', () => {
+  const e = board(row([0, 1, 1, 2], 2400));
+  e.aimAt(500, 0);
+  e.s.treat = { x: 500, y: 630, t: 3 };
+  assert.ok(e.preview().treat);
+  e.s.treat = null;
+  e.aimAt(500, 1600);
+  assert.equal(e.preview(), null);
+});
+
+test('Zoomies charges from eight matches, expires, and cannot charge itself', () => {
+  const e = board([]);
+  const match = () => {
+    const c = e.s.chains[0];
+    c.balls = row([0, 1, 1, 1, 2], 2400).map(([color, d]) => ({ id: e.s.id++, c: color, d, v: 0, w: 1 }));
+    assert.ok(e.tryMatch(c, e.tracks[0], 2, { depth: 0, shot: true }));
+  };
+  for (let i = 0; i < 7; i++) match();
+  assert.equal(e.s.zoom, 0);
+  assert.equal(e.s.charge, 7);
+  match();
+  assert.equal(e.s.zoom, 6);
+  for (let i = 0; i < 9; i++) match();
+  assert.equal(e.s.charge, 0);
+  assert.equal(e.drain().filter(o => o.type === 'zoom').length, 1);
+  run(e, 6.1);
+  assert.equal(e.s.zoom, 0);
+  match();
+  assert.equal(e.s.charge, 1);
+});
+
+test('rainbow status survives save, expiry in flight and a different loaded color', () => {
+  const e = board(row([0, 1, 1, 2], 2400));
+  e.s.zoom = 0.01;
+  e.s.cur = 0;
+  e.s.next = 2;
+  const target = e.tracks[0].at(2400 + D * 1.5);
+  e.aimAt(target.x, target.y);
+  assert.ok(e.preview().match);
+  assert.ok(e.shoot());
+  assert.equal(e.s.shots[0].rainbow, true);
+  assert.ok(e.onBoard().includes(e.s.next));
+  assert.equal(e.s.cur, 2);
+  const resumed = new Engine(1, { state: JSON.parse(JSON.stringify(e.s)) });
+  const ev = run(resumed, 1);
+  assert.equal(resumed.s.zoom, 0);
+  assert.equal(list(resumed), '02');
+  assert.equal(ev.find(o => o.type === 'land').c, 1);
+});
+
+test('rapid fire reloads twice as fast and respects aim, cooldown and queued shots', () => {
+  const e = board(row([0, 1, 1, 2], 2400));
+  e.s.zoom = 4;
+  e.s.aim = 2;
+  fireAt(e, 2400, 0);
+  assert.equal(e.s.reload, 0.08);
+  assert.equal(e.shoot(), false);
+  const copy = JSON.stringify(e.s);
+  e.preview();
+  assert.equal(JSON.stringify(e.s), copy);
+  run(e, 0.09);
+  assert.ok(e.shoot());
+  e.s.zoom = 0;
+  run(e, 0.09);
+  assert.ok(e.shoot());
+  assert.equal(e.s.reload, 0.16);
+});
+
+test('a v1 save retains live progress with no Zoomies fields', () => {
+  const old = new Engine(8, { seed: 11 });
+  run(old, 3);
+  old.shoot();
+  delete old.s.charge;
+  delete old.s.zoom;
+  delete old.s.shots[0].rainbow;
+  const resumed = new Engine(8, { state: JSON.parse(JSON.stringify(old.s)) });
+  assert.equal(resumed.s.charge, 0);
+  assert.equal(resumed.s.zoom, 0);
+  assert.deepEqual(resumed.s.chains, old.s.chains);
+  assert.ok(run(resumed, 1).some(e => e.type === 'land' || e.type === 'miss'));
+});
+
+test('an unobstructed shot through a tunnel misses the hidden chain', () => {
+  const e = new Engine(26, { seed: 1025 });
+  run(e, 5);
+  const d = e.s.chains[0].balls.at(-3).d;
+  assert.ok(e.tracks[0].inTunnel(d));
+  const p = e.tracks[0].at(d);
+  e.aimAt(p.x, p.y);
+  assert.equal(e.preview(), null);
+  e.shoot();
+  assert.ok(run(e, 1).some(o => o.type === 'miss'));
+});

@@ -23,6 +23,134 @@ const PHONE = devices['iPhone 14 Pro'];
     return { context, page, cdp, touch, at, state };
   }
   const checks = {
+    async 'outfits preview, respect locks and persist across reloads'() {
+      const { page } = await open({ reached: 1 });
+      await page.tap('#wardrobe');
+      assert.equal(await page.textContent('#closet-stars'), '★ 3 / 90');
+      await page.tap('#accessory-choices button:last-child');
+      assert.ok(await page.isDisabled('#wear'));
+      assert.match(await page.textContent('#look'), /Moon hat/);
+      await page.tap('#close-closet');
+      assert.equal(await page.evaluate(() => MZ.debug.view.accessory), 0);
+      await page.tap('#wardrobe');
+      await page.tap('#accessory-choices button:nth-child(2)');
+      await page.tap('#collar-choices button:nth-child(2)');
+      await page.tap('#wear');
+      await page.reload();
+      assert.deepEqual(await page.evaluate(() => [MZ.debug.view.collar, MZ.debug.view.accessory]), [1, 1]);
+      await page.tap('#adventure');
+      await page.tap('#go');
+      assert.deepEqual(await page.evaluate(() => [MZ.debug.view.collar, MZ.debug.view.accessory]), [1, 1]);
+    },
+    async 'the wardrobe fits portrait and landscape, including compact phones'() {
+      const { page } = await open({ reached: 10, stars: Array(30).fill(3) });
+      await page.tap('#wardrobe');
+      for (const [width, height] of [[320, 568], [390, 800], [568, 320], [852, 393], [1366, 768]]) {
+        await page.setViewportSize({ width, height });
+        await page.waitForTimeout(100);
+        const spill = await page.evaluate(() => [...document.querySelectorAll('#closet button, #closet h2, #portrait, #look')].filter(el => {
+          const r = el.getBoundingClientRect();
+          return r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1;
+        }).map(el => el.id || el.textContent));
+        assert.deepEqual(spill, [], width + 'x' + height);
+      }
+      for (const item of ['collar', 'accessory']) {
+        for (const choice of await page.locator('#' + item + '-choices button').all()) {
+          await choice.tap();
+          assert.ok(await page.isEnabled('#wear'));
+        }
+      }
+      await page.tap('#wear');
+      assert.deepEqual(await page.evaluate(() => [MZ.debug.save.collar, MZ.debug.save.accessory]), [4, 4]);
+    },
+    async 'a matching touch triggers Zoomies, hold fires, release and pause stop it'() {
+      const { page, touch, at } = await open({ adv: { level: 1, lives: 3, score: 0 } });
+      await page.tap('#continue');
+      const goal = await page.evaluate(() => {
+        const e = MZ.debug.engine, s = e.s;
+        // One match short of Zoomies, with a visible pair and enough toys left.
+        s.charge = 7;
+        s.cur = 1;
+        s.chains[0].rolled = true;
+        s.chains[0].balls = [0, 1, 1, 2, 2, 0, 0, 1, 3].map((c, i) => ({ c, d: 2400 + i * MZ.D, v: 0, w: 1, id: s.id++ }));
+        const p = e.tracks[0].at(2400 + 1.5 * MZ.D);
+        const shoot = e.shoot.bind(e);
+        window.bursts = 0;
+        e.shoot = () => { const ok = shoot(); if (ok && s.zoom) window.bursts++; return ok; };
+        return [p.x, p.y];
+      });
+      await touch('touchStart', await at(...goal));
+      assert.ok(await page.evaluate(() => MZ.debug.view.showAim && MZ.debug.engine.preview()?.match));
+      await touch('touchEnd');
+      await page.waitForSelector('#meters.active', { timeout: 4000 });
+      await touch('touchStart', await at(900, 900));
+      await page.waitForFunction(() => window.bursts >= 3, null, { timeout: 3000 });
+      await touch('touchEnd');
+      const n = await page.evaluate(() => window.bursts);
+      await page.waitForTimeout(250);
+      assert.equal(await page.evaluate(() => window.bursts), n);
+      await page.tap('#pause');
+      const remaining = await page.evaluate(() => MZ.debug.engine.s.zoom);
+      assert.ok(remaining > 0 && remaining < 6);
+      await page.reload();
+      await page.tap('#continue');
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.zoom), remaining);
+      await page.tap('#dialog-buttons button');
+      await page.waitForSelector('#meters:not(.active)', { timeout: 10000 });
+    },
+    async 'star replays improve a rating without risking either saved mode'() {
+      const { page } = await open({ reached: 1, adv: { level: 4, lives: 2, score: 9450 }, endless: { 0: 5600 } });
+      await page.tap('#continue');
+      await page.waitForTimeout(700);
+      await page.tap('#pause');
+      await page.tap('#dialog-buttons button:last-child');
+      const snapshot = () => page.evaluate(() => {
+        const { adv, runs, endless, best, last } = MZ.debug.save;
+        return { adv, runs, endless, best, last };
+      });
+      const before = await snapshot();
+      await page.tap('#adventure');
+      await page.tap('#stops button:first-child');
+      assert.equal(await page.textContent('#go-what'), 'Replay level 1');
+      await page.tap('#go');
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.mode), 'replay');
+      await page.evaluate(() => {
+        const s = MZ.debug.engine.s;
+        s.bestCombo = 2; s.full = true; s.chains[0].balls = [];
+      });
+      await page.waitForSelector('#rating:visible');
+      assert.equal(await page.textContent('#rating'), '★★★');
+      assert.deepEqual(await snapshot(), before);
+      await page.tap('#dialog-buttons button:nth-child(2)');
+      assert.equal(await page.textContent('#stops button:first-child span'), '★★★');
+      await page.tap('#go');
+      await page.waitForTimeout(600);
+      await page.evaluate(() => { const e = MZ.debug.engine; e.s.chains[0].balls.at(-1).d = e.tracks[0].length; });
+      await page.waitForSelector('#veil:not([hidden])');
+      await page.reload();
+      assert.deepEqual(await snapshot(), before);
+      assert.equal(await page.evaluate(() => MZ.debug.save.stars[3]), 3);
+    },
+    async 'reduced motion limits pop effects and confetti'() {
+      const { page } = await open();
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.tap('#continue');
+      const counts = await page.evaluate(() => {
+        const v = MZ.debug.view;
+        v.bits = [];
+        v.burst(40, 40, 0, 0);
+        v.confetti();
+        const quiet = v.bits.length;
+        return [quiet, v.bits.filter(b => b.sprite || b.paper).length];
+      });
+      assert.deepEqual(counts, [1, 0]);
+      await page.emulateMedia({ reducedMotion: 'no-preference' });
+      assert.ok(await page.evaluate(() => {
+        const v = MZ.debug.view;
+        v.burst(40, 40, 0, 0);
+        return v.bits.some(b => b.sprite && b.floor != null) && v.bits.some(b => b.sprite && b.floor == null);
+      }));
+    },
     async 'offline reload resumes the same level'() {
       const context = await browser.newContext(PHONE);
       try {
@@ -320,7 +448,13 @@ const PHONE = devices['iPhone 14 Pro'];
   // Optional argument: only the checks whose names contain it, or "speed".
   const only = process.argv[2] || '';
   const names = Object.keys(checks).filter((n) => n.includes(only));
-  const results = await Promise.allSettled(names.map((n) => checks[n]()));
+  // Hundreds of simultaneous asset requests can exhaust a local server.
+  // Close finished boards so their frame loops don't affect the next batch.
+  const results = [];
+  for (let i = 0; i < names.length; i += 4) {
+    results.push(...await Promise.allSettled(names.slice(i, i + 4).map((n) => checks[n]())));
+    await Promise.all(browser.contexts().map(context => context.close()));
+  }
   names.forEach((name, i) => console.log(results[i].status === 'fulfilled' ? 'ok     ' : 'FAILED ', name, results[i].reason ? '\n        ' + results[i].reason.message.split('\n').slice(0, 6).join('\n        ') : ''));
 
   // Work per frame on a busy level, with the processor slowed four times.
