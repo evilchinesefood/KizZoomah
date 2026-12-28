@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>KizZoomah</title>
-<meta name="claude:search" content="Kizzy the cat shoots sparkly pom-poms from her frosted donut. Match three or more before the chain reaches the hungry gumdrop. Thirty adventure levels in ten sweet-shop worlds, plus an endless mode. Swipe between worlds to pick a level. Tap or hold to aim, upright or sideways.">
+<meta name="claude:search" content="Kizzy the cat shoots sparkly pom-poms from her frosted donut. Match three or more before the chain reaches the hungry gumdrop. Thirty adventure levels in ten sweet-shop worlds, plus Cozy and Endless modes. Swipe between worlds to pick a level. Tap or hold to aim, upright or sideways.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="description" content="Match sparkly pom-poms with Kizzy the cat across 30 candy-colored levels.">
 <meta name="theme-color" content="#2a0a22">
@@ -14,7 +14,9 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v=2.0.0">
+<link rel="stylesheet" href="css/style.css?v=2.2.0">
+<link rel="stylesheet" href="css/scrapbook.css?v=2.2.0">
+<link rel="stylesheet" href="css/settings.css?v=2.2.0">
 </head>
 <body data-screen="title">
 <canvas id="ground"></canvas>
@@ -22,20 +24,33 @@
 
 <main id="title" class="screen">
   <h1>KizZoomah</h1>
-  <div id="art"></div>
+  <button id="art" aria-label="Pet Kizzy"></button>
   <div class="menu">
     <button id="continue" class="main"><span id="continue-what">Play</span><small id="continue-where"></small></button>
-    <button id="adventure" class="plain">Adventure</button>
-    <button id="endless" class="plain">Endless</button>
+    <div class="modes">
+      <button id="adventure" class="plain">Adventure</button>
+      <button id="cozy" class="plain">Cozy</button>
+      <button id="endless" class="plain">Endless</button>
+    </div>
     <button id="wardrobe" class="plain"><svg viewBox="0 0 28 24" aria-hidden="true"><path d="M11 6a3 3 0 1 1 4 3v2l11 7v2H2v-2l12-7" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>Dress Kizzy <span id="star-total"></span></button>
+    <button id="book" class="plain">Scrapbook</button>
     <div class="row">
       <button class="icon toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
       <button class="icon toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
+      <button id="settings">Settings</button>
       <button id="howto">How to play</button>
     </div>
     <p id="best"></p>
   </div>
 </main>
+
+<section id="scrapbook" class="screen scrolls" hidden></section>
+<dialog id="prefs" class="scrolls" aria-labelledby="settings-heading">
+  <header><h2 id="settings-heading">Settings</h2><button id="done" class="plain" autofocus>Done</button></header>
+  <nav id="categories" aria-label="Settings categories"></nav>
+  <div id="options" class="scrolls"></div>
+</dialog>
+<div id="hint" role="status" hidden></div>
 
 <section id="closet" class="screen scrolls" hidden aria-labelledby="closet-heading">
   <header>
@@ -48,11 +63,11 @@
     <p id="look" aria-live="polite"></p>
   </div>
   <div id="outfits">
-    <h3>Collars</h3>
+    <h3>Collars <small>Scroll for more ↕</small></h3>
     <div id="collar-choices" class="choices"></div>
-    <h3>Accessories</h3>
+    <h3>Accessories <small>Scroll for more ↕</small></h3>
     <div id="accessory-choices" class="choices"></div>
-    <p>Try on anything. Earn Adventure stars to keep it.</p>
+    <p>Try on anything. See the Scrapbook for rewards.</p>
     <button id="wear" class="main"></button>
   </div>
 </section>
@@ -62,6 +77,7 @@
     <button id="back" class="icon" aria-label="Back"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <div id="modes" role="tablist" aria-label="Mode">
       <button id="mode-adventure" role="tab" aria-selected="true">Adventure</button>
+      <button id="mode-cozy" role="tab" aria-selected="false">Cozy</button>
       <button id="mode-endless" role="tab" aria-selected="false">Endless</button>
     </div>
   </header>
@@ -71,6 +87,7 @@
       <p id="world-number"></p>
       <h2 id="world-name"></h2>
       <p id="world-note"></p>
+      <p id="challenge"></p>
     </div>
     <div id="stops"></div>
     <div id="act">
@@ -86,7 +103,7 @@
     <div class="points"><span id="score">0</span><span id="level">Level 1-1</span><span id="star-time" title="Time left for the speed star"></span></div>
     <div id="meters">
       <div id="meter" role="progressbar" aria-label="Level progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div id="fill"></div></div>
-      <div id="zoom-label"><b>Zoomies</b><span id="charge"></span></div>
+      <div id="zoom-label"><b id="zoom-name">Zoomies</b><span id="charge"></span></div>
       <div id="zoom-meter"><div id="zoom-fill"></div></div>
     </div>
     <div class="lives"><svg viewBox="0 0 100 100" role="img" aria-label="Lives"><path fill="#fff0ee" d="M10 58 14 12 38 26h24L86 12l4 46c0 22-18 34-40 34S10 80 10 58z"/><ellipse cx="33" cy="53" rx="10" ry="11" fill="#2a0a22"/><ellipse cx="67" cy="53" rx="10" ry="11" fill="#2a0a22"/><path d="M44 67h12l-6 7z" fill="#d42b62"/></svg><span id="lives">3</span></div>
@@ -101,13 +118,17 @@
     <div id="rating" hidden></div>
     <p id="dialog-text"></p>
     <ul id="help" hidden>
-      <li><b>Tap</b> to shoot or <b>hold and slide</b> to see where your shot will land. A check means a match. Release to fire.</li>
+      <li><b>Tap</b> to shoot or <b>hold and slide</b> to aim. With aim preview on, a check means a match. Release to fire.</li>
       <li><b>Tap Kizzy</b> to swap the pom-poms in her paws and on her collar.</li>
       <li>Match <b>three or more</b>. Matching colors across a gap snap together for a combo.</li>
       <li>Fill the gold meter to stop new pom-poms in Adventure. Clear the rest before they reach the gumdrop.</li>
-      <li><b>Zoomies!</b> Eight matches give Kizzy six seconds of rainbow shots that copy the color they hit. Hold and sweep to fire rapidly.</li>
+      <li data-requires="zoomies"><b>Zoomies!</b> Eight matches give Kizzy six seconds of rainbow shots that copy the color they hit. Enable Hold to fire to shoot rapidly.</li>
+      <li data-requires="zoomies superZoom">Make four more matches during Zoomies for <b>Super</b> and double points.</li>
+      <li data-requires="zoomies superZoom megaZoom">Chain a ×3 combo during Super for a <b>Mega</b> blast.</li>
+      <li><b>Cozy</b> opens every track with slower chains and unlimited rescues. Your Adventure stays safe.</li>
+      <li>Look in <b>Settings</b> for a picture guide and switches for individual powers and special pom-poms.</li>
       <li><b>Earn stars</b> for clearing a level, a ×2 combo and beating the time goal in one run. Replay levels to dress Kizzy.</li>
-      <li>Shoot the <b>golden fish</b>, or shoot through gaps, for bonus points.</li>
+      <li>Shoot through gaps or catch a golden fish for bonus points when available.</li>
       <li>
         <div id="powers">
           <svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="19" fill="#ff3f86"/><path d="M19 11 9 20l10 9zM31 11 21 20l10 9z" fill="#fff"/></svg><span>Rolls the chain backwards</span>
@@ -119,6 +140,7 @@
     </ul>
     <dl id="dialog-stats" hidden></dl>
     <div id="dialog-sound" class="row" hidden>
+      <button id="pause-settings">Settings</button>
       <button class="icon toggle" data-sound="music" aria-label="Music" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M9 4.5v10.2a3.6 3.6 0 1 0 2.2 3.3V8.2l7-1.7v6.2a3.6 3.6 0 1 0 2.2 3.3V2z"/><path class="off" d="M3 3l18 18"/></svg></button>
       <button class="icon toggle" data-sound="sfx" aria-label="Sound effects" aria-pressed="true"><svg viewBox="0 0 24 24"><path d="M3 9v6h4l6 5V4L7 9z"/><path d="M15.5 8.2a5 5 0 0 1 0 7.6M18 5.5a9 9 0 0 1 0 13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/><path class="off" d="M3 3l18 18"/></svg></button>
     </div>
@@ -126,19 +148,21 @@
   </div>
 </div>
 
-<script src="js/path.js?v=2.0.0"></script>
-<script src="js/tracks.js?v=2.0.0"></script>
-<script src="js/levels.js?v=2.0.0"></script>
-<script src="js/engine.js?v=2.0.0"></script>
-<script src="js/orbs.js?v=2.0.0"></script>
-<script src="js/kizzy.js?v=2.0.0"></script>
-<script src="js/scenery.js?v=2.0.0"></script>
-<script src="js/render.js?v=2.0.0"></script>
-<script src="js/synth.js?v=2.0.0"></script>
-<script src="js/songs.js?v=2.0.0"></script>
-<script src="js/audio.js?v=2.0.0"></script>
-<script src="js/progress.js?v=2.0.0"></script>
-<script src="js/wardrobe.js?v=2.0.0"></script>
-<script src="js/main.js?v=2.0.0"></script>
+<script src="js/path.js?v=2.2.0"></script>
+<script src="js/tracks.js?v=2.2.0"></script>
+<script src="js/levels.js?v=2.2.0"></script>
+<script src="js/engine.js?v=2.2.0"></script>
+<script src="js/orbs.js?v=2.2.0"></script>
+<script src="js/kizzy.js?v=2.2.0"></script>
+<script src="js/scenery.js?v=2.2.0"></script>
+<script src="js/render.js?v=2.2.0"></script>
+<script src="js/synth.js?v=2.2.0"></script>
+<script src="js/songs.js?v=2.2.0"></script>
+<script src="js/audio.js?v=2.2.0"></script>
+<script src="js/progress.js?v=2.2.0"></script>
+<script src="js/wardrobe.js?v=2.2.0"></script>
+<script src="js/scrapbook.js?v=2.2.0"></script>
+<script src="js/settings.js?v=2.2.0"></script>
+<script src="js/main.js?v=2.2.0"></script>
 </body>
 </html>

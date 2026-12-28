@@ -1,5 +1,4 @@
-// Everything that stays still: ground, scattered candy, the track, and the
-// covers that sit over it. Drawn once per level and screen size, then reused.
+// Static ground and bridges, with small animated scenes in the open spaces.
 (function (root) {
   const MZ = (root.MZ = root.MZ || {});
 
@@ -179,15 +178,17 @@
   }
 
   // view: {w, h, scale, toScreen(x, y)} in real pixels
-  function trackPath(g, track, view, from, to) {
+  function trackPath(track, view, from, to) {
     const step = MZ.TRACK_STEP;
     const a = Math.max(0, Math.floor((from || 0) / step));
     const b = Math.min(track.pts.length - 1, Math.ceil((to == null ? track.length : to) / step));
-    g.beginPath();
+    // Reuse the geometry so each stroke can have its own lighting offset.
+    const path = new Path2D();
     for (let i = a; i <= b; i += 2) {
       const [x, y] = view.toScreen(track.pts[i][0], track.pts[i][1]);
-      g.lineTo(x, y);
+      path.lineTo(x, y);
     }
+    return path;
   }
 
   // With from and to, draws just that stretch, as a bridge with cut ends.
@@ -195,16 +196,19 @@
     const k = view.scale, cap = from == null ? 'round' : 'butt';
     g.lineJoin = 'round';
     g.lineCap = cap;
+    const path = trackPath(track, view, from, to);
     const line = (w, color, dx, dy) => {
       g.save();
       g.translate((dx || 0) * k, (dy || 0) * k);
       g.lineWidth = w * k;
       g.strokeStyle = color;
-      g.stroke();
+      g.stroke(path);
       g.restore();
     };
-    trackPath(g, track, view, from, to);
-    line(104, 'rgba(60,0,60,.22)', 7, 12);
+    // Two layers of contact shadow and a thin lower lip under the candy rim.
+    line(112, 'rgba(49,0,45,.10)', 6, 13);
+    line(105, 'rgba(49,0,45,.18)', 4, 9);
+    line(101, shade(look.stripe, -0.27), 1, 4);
     line(100, '#fff');
     g.lineCap = 'butt'; // candy-cane edging
     g.setLineDash([20 * k, 20 * k]);
@@ -212,10 +216,12 @@
     g.setLineDash([]);
     g.lineCap = cap;
     line(83, '#fff');
-    line(76, look.groove[0]);
-    line(66, look.groove[1], 1.5, 3);
-    g.globalAlpha = 0.16;
-    line(20, '#fff', 0, 2);
+    line(77, shade(look.groove[0], -0.22));
+    line(72, look.groove[0], 0.5, 1);
+    line(65, look.groove[1], 1.5, 3);
+    g.globalAlpha = 0.11;
+    line(44, '#fff', 0, 3);
+    line(17, '#fff', 0, 1);
     g.globalAlpha = 1;
   }
 
@@ -259,6 +265,226 @@
     g.fill();
     return c;
   }
+
+  // Reserve pockets when the ground is painted. Draw the small illustrations
+  // once, then animate them without ever crossing a track or covering Kizzy.
+  const scenes = new WeakMap();
+  const white = '#fffaf6';
+  const tau = Math.PI * 2;
+  function oval(g, x, y, a, b, color, tilt = 0) {
+    g.fillStyle = color;
+    g.beginPath();
+    g.ellipse(x, y, a, b, tilt, 0, tau);
+    g.fill();
+  }
+  function line(g, x, y, u, v, width, color) {
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(u, v);
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.stroke();
+  }
+  function cloud(g, color) {
+    oval(g, 0, 8, 40, 15, color);
+    oval(g, -9, -2, 22, 22, color);
+    oval(g, 15, 1, 15, 14, color);
+    oval(g, -15, -12, 9, 5, white, -0.6);
+  }
+  function glint(g, x, y, r) {
+    g.fillStyle = white;
+    g.beginPath();
+    g.moveTo(x, y - r);
+    for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) {
+      g.quadraticCurveTo(x, y, x + u * r, y + v * r);
+    }
+    g.fill();
+  }
+
+  const motifs = [
+    (g, color) => { // Sugar petals
+      line(g, 0, 0, 0, 42, 5, '#419765');
+      oval(g, -10, 28, 14, 6, '#5ab765', 0.55);
+      oval(g, 9, 34, 13, 6, '#62bd8f', -0.5);
+      g.translate(0, -10);
+      for (let i = 0; i < 6; i++) {
+        g.rotate(tau / 6);
+        oval(g, 0, -19, 12, 15, color);
+        oval(g, 0, -28, 6, 3, '#fff9');
+      }
+      g.fillStyle = '#fff7b5';
+      dot(g, 0, 0, 13);
+      g.fillStyle = '#ffaa46';
+      dot(g, 0, 0, 9);
+    },
+    g => { // Reflected light on water
+      oval(g, 0, 6, 44, 13, '#77e4ea');
+      oval(g, -10, 4, 20, 3, white);
+      oval(g, 10, 11, 9, 2, white);
+    },
+    g => { // A cupcake with suspended icing
+      for (let i = -3; i <= 3; i++) line(g, i * 7, 0, i * 5, 29, 8, i % 2 ? '#e78f58' : '#ffd28c');
+      cloud(g, '#ff90b7');
+      g.fillStyle = '#df426d';
+      dot(g, -9, -25, 8);
+      line(g, -9, -30, -2, -40, 3, '#669453');
+    },
+    g => cloud(g, '#fcfbff'),
+    g => { // Rainbow and crystals
+      for (const [i, c] of ['#ff6096', '#ffbf4a', '#fff981', '#50eba6', '#53bdf6', '#b78cff'].entries()) {
+        g.lineWidth = 6;
+        g.strokeStyle = c;
+        g.beginPath();
+        g.arc(0, 9, 40 - 5 * i, Math.PI, tau);
+        g.stroke();
+      }
+      for (const x of [-28, 28]) {
+        oval(g, x, 10, 16, 7, white);
+        line(g, x, 17, x, 31, 3, white);
+        glint(g, x, 32, 11);
+      }
+    },
+    (g, color, index) => { // Orange and lime wheels
+      const rind = index % 2 ? '#89b83e' : '#ff8514';
+      g.fillStyle = rind;
+      dot(g, 0, 0, 31);
+      g.fillStyle = '#fff9be';
+      dot(g, 0, 0, 27);
+      g.fillStyle = shade(rind, 0.2);
+      for (let i = 0; i < 8; i++) {
+        g.rotate(tau / 8);
+        g.beginPath();
+        g.moveTo(3, 1);
+        g.arc(0, 0, 23, 0.06, 0.72);
+        g.fill();
+      }
+    },
+    g => { // Ice crystals
+      for (let i = 0; i < 6; i++) {
+        g.rotate(tau / 6);
+        for (const [width, c] of [[8, '#68c7dd'], [4, white]]) {
+          line(g, 0, 0, 0, -34, width, c);
+          for (const d of [-1, 1]) line(g, 0, -18, d * 10, -27, width, c);
+        }
+      }
+    },
+    (g, color) => CANDY.wrapped(g, 18, color),
+    (g, color, index) => cloud(g, index % 2 ? '#ffeaf8' : '#fff'),
+    (g, color, index) => { // Moonlight and stitched constellations
+      if (index === 0) {
+        const light = g.createRadialGradient(0, 0, 19, 0, 0, 50);
+        light.addColorStop(0, '#fff1ab99');
+        light.addColorStop(1, '#fff1ab00');
+        g.fillStyle = light;
+        dot(g, 0, 0, 50);
+        g.fillStyle = '#fff3b8';
+        dot(g, 0, 0, 28);
+        g.globalCompositeOperation = 'destination-out';
+        dot(g, 12, -7, 25);
+      } else {
+        let x = -36, y = 12;
+        glint(g, x, y, 10);
+        for (const [u, v] of [[-10, -18], [6, 5], [30, -5], [36, 19]]) {
+          line(g, x, y, u, v, 2, '#e3deff99');
+          glint(g, u, v, 8);
+          x = u;
+          y = v;
+        }
+      }
+    },
+  ];
+
+  function motif(world, color, index) {
+    const c = MZ.makeCanvas(160, 160), g = c.getContext('2d');
+    g.translate(80, 80);
+    g.scale(1.55, 1.55);
+    g.lineCap = 'round';
+    motifs[world](g, color, index);
+    return c;
+  }
+
+  MZ.drawEnvironment = function (g, level, view, t) {
+    const pockets = scenes.get(view);
+    if (!pockets) return;
+    const w = level.world;
+    for (let i = 0; i < pockets.length; i++) {
+      const p = pockets[i];
+      if (!p.art) p.art = motif(w, p.color, i);
+      const phase = t + p.phase, sway = Math.sin(phase * 1.25);
+      const drift = (phase * 0.31) % 1, pulse = Math.sin(Math.PI * drift);
+      let x = 0, y = 0, rotation = 0;
+      g.save();
+      g.translate(p.x, p.y);
+      g.scale(p.r / 50, p.r / 50);
+      g.lineCap = 'round';
+      g.globalAlpha = 0.64;
+      if (w === 0) {
+        x = 7 * sway;
+        rotation = 0.17 * sway;
+        line(g, 30 + x, 42 * drift - 8, 34 + x, 42 * drift, 5, '#ffe873');
+      } else if (w === 1 || w === 3) {
+        if (w === 1) {
+          g.globalAlpha = 0.6 * pulse;
+          g.beginPath();
+          g.ellipse(0, 6, 15 + drift * 31, 6 + drift * 14, 0, 0, tau);
+          g.strokeStyle = white;
+          g.lineWidth = 3;
+          g.stroke();
+        } else x = 10 * sway;
+        for (let j = 0; j < 3; j++) {
+          const f = (drift + j / 3) % 1;
+          g.globalAlpha = Math.sin(Math.PI * f) * 0.78;
+          g.beginPath();
+          g.arc((j - 1) * 24 + 5 * sway, 12 - 57 * f, 4 + j * 2, 0, tau);
+          g.strokeStyle = white;
+          g.lineWidth = 2.5;
+          g.stroke();
+        }
+        g.globalAlpha = 0.68;
+      } else if (w === 2) {
+        line(g, 14, 15, 14, 20 + 10 * sway, 8, '#ff90b7');
+        glint(g, -36, 80 * drift - 40, pulse * 12);
+      } else if (w === 4) {
+        y = 3 * sway;
+        glint(g, 0, -32, pulse * 15);
+      } else if (w === 5 || w === 6) {
+        rotation = phase * 0.42;
+        x = 6 * sway;
+        y = drift * 44 - 22;
+        g.globalAlpha = 0.8 * pulse;
+        if (w === 5) oval(g, -34, y + 10, 4, 8, '#ff912a', 0.24);
+        else glint(g, -30, y + 14, 14);
+      } else if (w === 7) {
+        y = -20 * Math.abs(Math.sin(phase * 2));
+        rotation = 0.18 * sway;
+        for (const [width, color] of [[11, '#260e31'], [4, '#cf79bc']]) {
+          g.beginPath();
+          g.moveTo(-36, 22);
+          g.bezierCurveTo(-30, -7 + 12 * sway, 14, 52, 35, 14);
+          g.lineWidth = width;
+          g.strokeStyle = color;
+          g.stroke();
+        }
+      } else if (w === 8) {
+        x = 12 * sway;
+        y = 5 * Math.cos(phase);
+        oval(g, -0.6 * x, -8, 30, 16, '#ffbddd');
+      } else if (w === 9) {
+        g.globalAlpha = 0.66 + 0.18 * sway;
+        if (i && drift < 0.32) {
+          const u = drift / 0.32;
+          g.globalAlpha = 0.8 * Math.sin(u * Math.PI);
+          line(g, 74 * u - 44, 29 - 58 * u, 74 * u - 32, 19 - 58 * u, 3, '#ffdc88');
+          glint(g, 74 * u - 32, 19 - 58 * u, 9);
+          g.globalAlpha = 0.7;
+        }
+      }
+      g.translate(x, y);
+      g.rotate(rotation);
+      g.drawImage(p.art, -51, -51, 102, 102);
+      g.restore();
+    }
+  };
 
   // Ground, candy and track. Returns a canvas the size of the screen.
   MZ.paintGround = function (level, tracks, view) {
@@ -304,9 +530,17 @@
     const pts = tracks.flatMap((t) => t.pts.filter((_, i) => i % 8 === 0).map((p) => view.toScreen(p[0], p[1])));
     const kiz = view.toScreen(level.kizzy[0], level.kizzy[1]);
     const kinds = Object.keys(CANDY), placed = [];
+    const pockets = [];
+    scenes.set(view, pockets);
+    const middle = view.toScreen(MZ.W / 2, MZ.H / 2);
+    const halfW = (view.wide ? MZ.H : MZ.W) * k / 2, halfH = (view.wide ? MZ.W : MZ.H) * k / 2;
     for (let i = 0; i < 900 && placed.length < 46; i++) {
-      const x = rnd() * view.w, y = rnd() * view.h;
-      const r = (placed.length < 12 ? 44 + rnd() * 26 : 20 + rnd() * 20) * k;
+      // Start inside the board so wide margins and the HUD can't claim all
+      // the large decorations. On crowded boards allow smaller ones too.
+      const inside = i < 100 && pockets.length < 5;
+      const r = (inside ? 36 + rnd() * 27 : placed.length < 12 ? 44 + rnd() * 26 : 20 + rnd() * 20) * k;
+      const x = inside ? middle[0] + (rnd() * 2 - 1) * (halfW - r) : rnd() * view.w;
+      const y = inside ? middle[1] + (rnd() * 2 - 1) * (halfH - r) : rnd() * view.h;
       if (Math.hypot(x - kiz[0], y - kiz[1]) < r + 150 * k) continue;
       if (pts.some((p) => Math.hypot(x - p[0], y - p[1]) < r * 1.25 + 58 * k)) continue;
       if (placed.some((p) => Math.hypot(x - p[0], y - p[1]) < (r + p[2]) * 1.35)) continue;
@@ -314,6 +548,11 @@
       const color = look.decor[Math.floor(rnd() * look.decor.length)];
       if (kind === 'lollipop' && pts.some((p) => Math.hypot(x - p[0], y + r * 1.4 - p[1]) < r * 0.8 + 58 * k)) kind = 'peppermint';
       placed.push([x, y, r]);
+      if (pockets.length < 7 && r >= 36 * k &&
+          Math.abs(x - middle[0]) + r < halfW && Math.abs(y - middle[1]) + r < halfH) {
+        pockets.push({ x, y, r, phase: 1.3 + pockets.length * 2.4, color });
+        continue;
+      }
       const spin = kind === 'gumdrop' || kind === 'lollipop' ? (rnd() - 0.5) * 0.7 : rnd() * 6;
       g.fillStyle = 'rgba(70,0,70,.18)';
       g.beginPath();
@@ -325,10 +564,19 @@
       CANDY[kind](g, r, color, rnd);
       g.restore();
     }
-    g.globalAlpha = 0.24; // settle the candy back so the orbs stay in front
+    g.globalAlpha = 0.32; // settle the candy back so the orbs stay in front
     g.fillStyle = sky;
     g.fillRect(0, 0, view.w, view.h);
     g.globalAlpha = 1;
+
+    // Diffuse light in the upper left, with shading under the outside edges.
+    const light = g.createRadialGradient(view.w * 0.32, view.h * 0.24, 0,
+      view.w * 0.45, view.h * 0.44, Math.hypot(view.w, view.h) * 0.62);
+    light.addColorStop(0, 'rgba(255,255,244,.16)');
+    light.addColorStop(0.6, 'rgba(255,249,240,0)');
+    light.addColorStop(1, 'rgba(63,12,65,.14)');
+    g.fillStyle = light;
+    g.fillRect(0, 0, view.w, view.h);
 
     tracks.forEach((t) => drawTrack(g, t, look, view));
     return c;
@@ -342,13 +590,13 @@
     tracks.forEach((track) => {
       track.tunnels.forEach(([a, b]) => {
         g.lineCap = 'butt';
-        trackPath(g, track, view, a, b);
+        const path = trackPath(track, view, a, b);
         for (const [w, color, dy] of [[112, 'rgba(50,0,50,.3)', 9], [110, shade(look.accent, -0.35), 0], [100, look.accent, -2], [58, shade(look.accent, 0.22), -9], [14, 'rgba(255,255,255,.75)', -26]]) {
           g.save();
           g.translate(0, dy * k);
           g.lineWidth = w * k;
           g.strokeStyle = color;
-          g.stroke();
+          g.stroke(path);
           g.restore();
         }
         for (const d of [a, b]) { // icing collar at each mouth

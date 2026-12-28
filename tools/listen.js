@@ -27,7 +27,7 @@ function wav(chans, rate) {
   const open = async () => { const p = await browser.newPage(); await p.goto('http://localhost:8123/'); return p; };
   const pages = await Promise.all([open(), open(), open()]), page = pages[0];
   const jobs = Object.entries(EFFECTS).map(([name, [sec, list]]) => ({ name, sec, list }));
-  const songs = await page.evaluate(() => MZ.SONGS.map((s) => ({ name: s.name, world: [...Array(10).keys()].find((w) => MZ.song.forWorld(w) === s) })));
+  const songs = await page.evaluate(() => MZ.SONGS.map((s) => ({ name: s.name, world: [-1, ...Array(10).keys()].find((w) => MZ.song.forWorld(w) === s) })));
   for (const s of songs) jobs.push({ name: 'song-' + s.name.toLowerCase(), sec: 40, world: s.world });
   const rows = [];
   const work = async (page) => { for (let job; (job = jobs.pop());) {

@@ -27,7 +27,7 @@ const PHONE = devices['iPhone 14 Pro'];
       const { page } = await open({ reached: 1 });
       await page.tap('#wardrobe');
       assert.equal(await page.textContent('#closet-stars'), '★ 3 / 90');
-      await page.tap('#accessory-choices button:last-child');
+      await page.tap('#accessory-choices button:nth-child(5)');
       assert.ok(await page.isDisabled('#wear'));
       assert.match(await page.textContent('#look'), /Moon hat/);
       await page.tap('#close-closet');
@@ -43,16 +43,19 @@ const PHONE = devices['iPhone 14 Pro'];
       assert.deepEqual(await page.evaluate(() => [MZ.debug.view.collar, MZ.debug.view.accessory]), [1, 1]);
     },
     async 'the wardrobe fits portrait and landscape, including compact phones'() {
-      const { page } = await open({ reached: 10, stars: Array(30).fill(3) });
+      const { page } = await open({ reached: 10, stars: Array(30).fill(3), paws: Array(30).fill(true), cozyWins: Array(30).fill(true), badges: Array(30).fill(true) });
       await page.tap('#wardrobe');
       for (const [width, height] of [[320, 568], [390, 800], [568, 320], [852, 393], [1366, 768]]) {
         await page.setViewportSize({ width, height });
         await page.waitForTimeout(100);
-        const spill = await page.evaluate(() => [...document.querySelectorAll('#closet button, #closet h2, #portrait, #look')].filter(el => {
+        const spill = await page.evaluate(() => [...document.querySelectorAll('#close-closet, #wear, #closet h2, #portrait, #look, .choices')].filter(el => {
           const r = el.getBoundingClientRect();
           return r.top < -1 || r.left < -1 || r.bottom > innerHeight + 1 || r.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 1;
         }).map(el => el.id || el.textContent));
         assert.deepEqual(spill, [], width + 'x' + height);
+        const clipped = await page.evaluate(() => [...document.querySelectorAll('.choices button')].filter(b =>
+          b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1 || b.offsetHeight > b.parentNode.clientHeight + 1).map(b => b.textContent));
+        assert.deepEqual(clipped, [], 'each outfit fits its scroll area at ' + width + 'x' + height);
       }
       for (const item of ['collar', 'accessory']) {
         for (const choice of await page.locator('#' + item + '-choices button').all()) {
@@ -61,7 +64,7 @@ const PHONE = devices['iPhone 14 Pro'];
         }
       }
       await page.tap('#wear');
-      assert.deepEqual(await page.evaluate(() => [MZ.debug.save.collar, MZ.debug.save.accessory]), [4, 4]);
+      assert.deepEqual(await page.evaluate(() => [MZ.debug.save.collar, MZ.debug.save.accessory]), [12, 12]);
     },
     async 'a matching touch triggers Zoomies, hold fires, release and pause stop it'() {
       const { page, touch, at } = await open({ adv: { level: 1, lives: 3, score: 0 } });

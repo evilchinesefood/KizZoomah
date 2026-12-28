@@ -1,0 +1,44 @@
+#scrapbook {
+  align-items: center;
+  background: radial-gradient(ellipse at 45% 0, #832252, var(--night) 76%);
+  padding-inline: calc(var(--left) + 12px) calc(var(--right) + 12px);
+}
+#scrapbook :is(header, nav, .book-page) { width: min(100%, 810px); }
+#scrapbook header { display: flex; align-items: center; gap: 5px; }
+#scrapbook h2 { font-size: clamp(22px, 7vw, 32px); flex: 1; }
+#scrapbook header strong { font-size: 15px; color: #ffdc76; margin-right: 6px; }
+#scrapbook nav {
+  display: grid; grid-template-columns: 1.3fr 1.1fr .8fr;
+  margin-block: 10px; padding: 4px; border-radius: 15px; background: #27051b99;
+}
+#scrapbook nav button { min-height: 42px; font-size: clamp(13px, 4vw, 16px); border-radius: 12px; color: var(--soft); }
+#scrapbook nav [aria-pressed=true] { color: var(--night); background: #ffdee7; font-weight: 700; }
+.book-page {
+  overflow-y: auto; min-height: 0; overscroll-behavior: contain; touch-action: pan-y;
+  padding: 3px 5px 24px; scrollbar-color: var(--soft) transparent; scrollbar-width: thin;
+}
+.book-page > p { color: var(--soft); font-size: 15px; }
+.book-page h3 { font: 650 22px/1.2 var(--title); margin: 20px 0 10px; }
+.book-page h3:first-child { margin-top: 4px; }
+.book-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 295px), 1fr)); gap: 8px; }
+.book-page article, .book-page dl {
+  padding: 11px 14px; border: 1px solid var(--line); border-radius: 16px; background: #421132dd;
+}
+.book-page article.earned { background: #662248; border-color: #ffcd7077; }
+.book-page .badge { display: flex; align-items: center; gap: 14px; }
+.book-page .stamp { width: 54px; flex-shrink: 0; }
+.book-page svg { display: block; }
+.book-page .badge:not(.earned) .stamp { filter: saturate(.45); opacity: .74; }
+.book-page article p { color: #f2c7d9; font-size: 14px; }
+.book-page article small { display: block; color: var(--soft); font-weight: 700; margin-top: 3px; }
+.book-page .earned small, .book-page .record small { color: #ffdc76; }
+.book-page dl { display: grid; grid-template-columns: 1fr auto; margin: 0 0 14px; }
+.book-page :is(dt, dd) { padding: 7px 0; border-bottom: 1px solid var(--line); }
+.book-page :is(dt, dd):nth-last-child(-n+2) { border: none; }
+.book-page dd { color: #ffdc76; font-weight: 700; margin: 0; text-align: right; }
+@media (max-height: 500px) and (orientation: landscape) {
+  #scrapbook { padding-block: calc(var(--top) + 3px) calc(var(--bottom) + 3px); }
+  #scrapbook h2 { font-size: 23px; }
+  #scrapbook nav { margin-block: 0 4px; }
+  #scrapbook nav button { min-height: 36px; }
+}

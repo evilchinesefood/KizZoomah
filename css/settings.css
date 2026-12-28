@@ -1,0 +1,84 @@
+/* Home and level selection */
+.menu { grid-template-columns: 1.45fr 1fr; }
+.modes { display: grid; grid-template-columns: 1.2fr 1fr 1fr; grid-column: 1 / -1; gap: 6px; }
+.menu .plain { min-height: 44px; padding: 6px 3px; }
+#wardrobe { grid-column: 1; gap: 5px; flex-wrap: wrap; font-size: 15px; }
+#wardrobe svg { width: 18px; }
+#star-total { font-size: 13px; }
+#settings, #howto, #pause-settings { min-height: 44px; padding: 0 6px; }
+#art { touch-action: none; }
+#modes { max-width: 340px; }
+#modes button { font-size: 15px; }
+#mode-adventure { flex: 1.3; }
+#challenge { margin-top: 4px; color: #ffe089; font-size: 14px; }
+#challenge:empty { display: none; }
+#zoom-label b { white-space: nowrap; }
+#rating { animation: celebrate .45s ease-out; }
+#title h1 { text-shadow: 0 3px 0 #8c204f; animation: float 4.8s ease-in-out infinite; }
+#closet, #pick, #scrapbook, #prefs { animation: appear .2s ease-out; }
+@keyframes celebrate { from { transform: scale(.7); } 60% { transform: scale(1.08); } }
+@keyframes float { 50% { transform: translateY(-3px); } }
+@keyframes appear { from { opacity: .45; } }
+body.calm *, body.calm #prefs { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+#outfits h3 small { float: right; color: var(--soft); font: 500 13px/1.6 Outfit, sans-serif; }
+.choices { --tile: 96px; grid-auto-rows: var(--tile); height: var(--tile); overflow-y: auto; scroll-snap-type: y mandatory; touch-action: pan-y; }
+.choices button { font-size: 13px; touch-action: pan-y; scroll-snap-align: start; }
+.choices canvas { max-width: 70px; }
+#look { text-align: center; }
+#hint {
+  position: fixed; pointer-events: none; z-index: 2; display: flex; align-items: center; gap: 8px;
+  bottom: calc(12px + var(--bottom)); left: 50%; transform: translateX(-50%); padding: 8px 14px;
+  width: max-content; max-width: 94vw; background: #340b2bf5; border: 1px solid #ffcd76;
+  border-radius: 16px; box-shadow: 0 4px 18px #1a02197a; font-size: 14px;
+}
+#hint canvas, #options canvas { width: 38px; height: 38px; flex: none; }
+#prefs {
+  padding: 0; width: min(96vw, 492px); max-width: 100%; color: var(--cream);
+  height: min(730px, 92dvh); max-height: calc(100% - var(--top) - var(--bottom) - 12px);
+  border-radius: 23px; border: 1px solid var(--line); background: var(--wine); overflow: hidden;
+}
+#prefs[open] { display: flex; flex-direction: column; }
+#prefs::backdrop { background: #17081cc9; }
+#prefs header, #categories, .presets, #options label { display: flex; align-items: center; }
+#prefs header { padding: 12px 16px 6px; justify-content: space-between; }
+#prefs h2 { font-size: 29px; }
+#done { min-height: 40px; color: #ffe195; }
+#categories { background: var(--night); padding: 4px; }
+#categories button { flex: 1; min-height: 42px; font-size: clamp(13px, 3.6vw, 16px); border-radius: 12px; }
+#categories button:nth-child(3) { flex: 1.45; }
+#categories [aria-pressed=true] { background: var(--cream); color: var(--night); }
+#options { padding: 14px 16px; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+.presets { gap: 10px; }
+.presets button { flex: 1; background: var(--plum); border-radius: 12px; min-height: 42px; border: 1px solid var(--line); }
+.presets [aria-pressed=true] { color: #ffe296; border-color: #ffe296; }
+.presets button:active { background: var(--rose); }
+#options label { min-height: 58px; padding: 10px 0; border-bottom: 1px solid var(--line); gap: 10px; cursor: pointer; }
+#options span { flex: 1; }
+#options small, #options p { display: block; color: var(--soft); line-height: 1.3; font-size: 14px; }
+#options p { margin: 10px 0 4px; }
+#options input { accent-color: #ff95b1; margin: 0; cursor: pointer; }
+#options input[type=checkbox] { width: 24px; height: 24px; flex: none; }
+#options input[type=range] { width: 36%; height: 40px; }
+#options output { width: 42px; text-align: right; }
+#options select { background: var(--night); color: var(--cream); font: inherit; padding: 7px; border-radius: 8px; }
+.dependent { opacity: .62; }
+#options .reset { min-height: 48px; width: 100%; color: #ffe195; }
+@media (max-width: 380px), (max-height: 640px) {
+  .choices { --tile: 80px; }
+  .choices button { font-size: 11px; }
+  .choices canvas { max-width: 52px; }
+  #look { font-size: 14px; }
+  #wardrobe svg { display: none; }
+  #wardrobe { font-size: 14px; }
+  #modes button { font-size: 13px; }
+  #challenge { font-size: 13px; }
+}
+@media (orientation: landscape) and (max-height: 380px) {
+  #challenge { display: none; }
+  #prefs header { padding: 4px 12px; }
+  .choices { --tile: 72px; }
+  .choices canvas { max-width: 43px; }
+  #dialog-sound { margin-top: 2px; }
+  #title .plain { min-height: 40px; }
+}

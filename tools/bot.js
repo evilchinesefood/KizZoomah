@@ -4,13 +4,20 @@ require('../js/path.js');
 require('../js/tracks.js');
 require('../js/levels.js');
 require('../js/engine.js');
-const { Engine, LEVELS, D } = globalThis.MZ;
+const { Engine, LEVELS } = globalThis.MZ;
 
 // Picks an angle and says whether swapping first is better.
-function choose(e, random = Math.random) {
+function choose(e, random = Math.random, { noSwap, huntFish } = {}) {
   const s = e.s, [kx, ky] = e.level.kizzy;
   let best = { value: -1, angle: random() * Math.PI * 2, swap: false };
   const keep = s.angle;
+  if (huntFish && s.treat) {
+    const dx = s.treat.x - kx, dy = s.treat.y - ky;
+    s.angle = Math.atan2(dy, dx);
+    const clear = !e.trace(Math.hypot(dx, dy)).hit, angle = s.angle;
+    s.angle = keep;
+    if (clear) return { value: Infinity, angle, swap: false };
+  }
   s.chains.forEach((chain, ci) => {
     const track = e.tracks[ci], balls = chain.balls;
     for (let i = 0; i < balls.length; i++) {
@@ -19,16 +26,25 @@ function choose(e, random = Math.random) {
       s.angle = Math.atan2(p.y - ky, p.x - kx);
       const seen = e.trace(3000).hit;
       if (!seen || Math.hypot(seen.x - p.x, seen.y - p.y) > 2) continue;
-      const c = balls[i].c;
-      let a = i, b = i;
-      while (a > 0 && balls[a - 1].c === c && e.touching(balls, a)) a--;
-      while (b < balls.length - 1 && balls[b + 1].c === c && e.touching(balls, b + 1)) b++;
-      const n = b - a + 1;
-      const chained = a > 0 && b < balls.length - 1 && balls[a - 1].c === balls[b + 1].c;
-      const front = balls[i].d / track.length;
-      const power = balls.slice(a, b + 1).some((o) => o.p) ? 8 : 0;
-      (s.zoom > 0 ? [c] : [s.cur, s.next]).forEach((mine, k) => {
-        if (mine !== c) return;
+      const target = balls[i];
+      // Mystery pom-poms conceal their colour from the bot too. Prefer a
+      // visible match, then try revealing one instead of firing into space.
+      if (target.special === 'mystery') {
+        if (best.value < 0) best = { value: 0, angle: s.angle, swap: false };
+        continue;
+      }
+      const hand = s.zoom > 0 ? [target.c] : noSwap ? [s.cur] : [s.cur, s.next];
+      hand.forEach((mine, k) => {
+        const matches = ball => ball.special !== 'mystery' && (ball.c === mine || ball.special === 'wild');
+        if (!matches(target)) return;
+        let a = i, b = i;
+        while (a > 0 && matches(balls[a - 1]) && e.touching(balls, a)) a--;
+        while (b < balls.length - 1 && matches(balls[b + 1]) && e.touching(balls, b + 1)) b++;
+        const n = b - a + 1;
+        const left = balls[a - 1], right = balls[b + 1];
+        const chained = left && right && left.special !== 'mystery' && right.special !== 'mystery' && e.compatible(left, right);
+        const front = target.d / track.length;
+        const power = balls.slice(a, b + 1).some((o) => o.p) ? 8 : 0;
         const value = (n >= 2 ? 20 + n + (chained ? 12 : 0) + power : 5 + n) + front * 6 - k;
         if (value > best.value) best = { value, angle: s.angle, swap: k === 1 };
       });
@@ -40,7 +56,7 @@ function choose(e, random = Math.random) {
 
 function play(levelId, opts) {
   const o = Object.assign({ every: 0.9, error: 1.5, seed: 1, mode: 'adventure', limit: 900 }, opts);
-  const e = new Engine(levelId, { seed: o.seed, mode: o.mode });
+  const e = new Engine(levelId, { seed: o.seed, mode: o.mode, settings: o.settings });
   // Use a separate stream for taps so timing and aim are reproducible.
   let seed = o.seed + 17;
   const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
@@ -51,13 +67,14 @@ function play(levelId, opts) {
     if (o.check) o.check(e);
     peak = Math.max(peak, e.danger());
     if ((wait -= 1 / 60) <= 0) {
-      const pick = choose(e, random);
+      const pick = choose(e, random, o);
       if (pick.swap) e.swap();
       e.s.angle = pick.angle + rnd() * o.error * Math.PI / 180;
       e.shoot();
       wait = o.every * (0.7 + random() * 0.6);
     }
-    e.drain();
+    const events = e.drain();
+    if (o.onEvents && events.length) o.onEvents(e.s, events);
   }
   return { won: e.s.phase === 'won', lost: e.s.phase === 'lost', t: e.s.t, score: e.s.score, round: e.s.round, combo: e.s.bestCombo, peak };
 }

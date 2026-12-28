@@ -205,6 +205,7 @@ test('the guide recognizes a golden fish that will intercept a shot, and open ai
 
 test('Zoomies charges from eight matches, expires, and cannot charge itself', () => {
   const e = board([]);
+  e.configure({ superZoom: false }); // exercise the original six-second Zoomies
   const match = () => {
     const c = e.s.chains[0];
     c.balls = row([0, 1, 1, 1, 2], 2400).map(([color, d]) => ({ id: e.s.id++, c: color, d, v: 0, w: 1 }));

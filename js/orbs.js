@@ -9,9 +9,12 @@
     { name: 'grape', css: '#a448ff', deep: '#500897', glow: '#e7aaff' },
     { name: 'pearl', css: '#fff6ff', deep: '#9475b2', glow: '#ffffff' },
   ];
-  // The wildcard exists only in the renderer. Never add a seventh match colour.
+  // Rainbow and mystery skins don't add match colours to the rules.
   const SPECTRUM = [COLORS[0], COLORS[2], COLORS[3], COLORS[1], COLORS[4]];
-  const TOYS = [...COLORS, { css: '#fff3cf', deep: '#411058', glow: '#fff7a8' }];
+  const TOYS = [...COLORS,
+    { css: '#fff3cf', deep: '#411058', glow: '#fff7a8' },
+    { css: '#554678', deep: '#180c37', glow: '#b7afff' },
+  ];
 
   function canvas(w, h) {
     const c = document.createElement('canvas');
@@ -43,7 +46,7 @@
       for (let i = 0; i < 36 + ring * 23; i++) {
         const angle = i * 2.4 + random() * 0.18;
         // Wind different colours toward the centre like a pinwheel.
-        const dye = rainbow ? SPECTRUM[Math.floor(((angle + 0.16 * ring) / (Math.PI * 2) % 1) * SPECTRUM.length)] : COLORS[index];
+        const dye = rainbow ? SPECTRUM[Math.floor(((angle + 0.16 * ring) / (Math.PI * 2) % 1) * SPECTRUM.length)] : TOYS[index];
         const foil = random() < 0.12;
         const tip = ring * 10 + 11 + random() * 14 + (foil ? 7 : 0);
         const root = tip - random() * 16 - 11, curl = random() * 24 - 12;
@@ -77,7 +80,7 @@
   }
 
   // Keep the symbols upright as the yarn rolls beneath them.
-  function applique({ deep }, index) {
+  function applique({ deep }, index, contrast = false) {
     const c = canvas(192, 192), g = c.getContext('2d');
     g.translate(96, 96);
     const shapes = [
@@ -88,14 +91,15 @@
       'M0 -37 L11 -12 L36 -10 L16 7 L22 33 L0 19 L-22 33 L-16 7 L-36 -10 L-11 -12Z', // star
       'M-28 -14 H28 M-28 14 H28', // twin bars
       'M12 -41 L-31 6 H-6 L-14 41 L31 -8 H6Z', // Zoomies
+      'M-20 -18 C-20 -43 23 -43 23 -18 Q23 -7 10 -2 Q0 2 0 10 M0 31 v1', // mystery
     ];
     const shape = new Path2D(shapes[index]);
-    const hollow = index === 2 || index === 5;
+    const hollow = index === 2 || index === 5 || index === 7;
     g.lineJoin = g.lineCap = 'round';
-    g.strokeStyle = deep;
-    g.lineWidth = hollow ? 26 : 12;
+    g.strokeStyle = contrast ? '#100d25' : deep;
+    g.lineWidth = (hollow ? 26 : 12) + (contrast ? 5 : 0);
     g.stroke(shape);
-    g.strokeStyle = g.fillStyle = index === 5 ? '#ff8fc1' : '#fff9ed';
+    g.strokeStyle = g.fillStyle = contrast ? '#fff' : index === 5 ? '#ff8fc1' : '#fff9ed';
     g.lineWidth = hollow ? 14 : 3;
     if (!hollow) g.fill(shape);
     g.stroke(shape);
@@ -136,13 +140,13 @@
     return c;
   }
 
-  let toys, symbols, threads;
+  let toys, symbols, boldSymbols, threads;
   class Orbs {
     // radius: on-canvas radius in real pixels
     constructor(radius) {
       const size = Math.max(16, Math.min(150, Math.ceil(radius * 2) + 2));
       toys = toys || TOYS.map(pom);
-      symbols = symbols || TOYS.map(applique);
+      symbols = symbols || TOYS.map((c, i) => applique(c, i));
       threads = threads || COLORS.map(thread);
       this.tufts = toys;
       this.threads = threads;
@@ -157,20 +161,40 @@
     }
 
     // roll: distance travelled in orb radii; a: direction of travel on screen
-    draw(g, color, x, y, r, roll, a, time = 0) {
+    draw(g, color, x, y, r, roll, a, time = 0, squeeze = 0, contrast = false, sparkle = true) {
       const d = r * 1.17;
       g.save();
       g.translate(x, y);
       g.save();
-      g.rotate(a + roll);
+      if (squeeze) {
+        // Compress the yarn along the track, keeping the sewn symbol legible.
+        g.rotate(a);
+        g.scale(1 - squeeze, 1 + squeeze * 0.65);
+        g.rotate(roll);
+      } else g.rotate(a + roll);
       g.drawImage(toys[color], -d, -d, d * 2, d * 2);
       g.restore();
+      if (contrast) {
+        boldSymbols ||= TOYS.map((c, i) => applique(c, i, true));
+        g.beginPath();
+        g.arc(0, 0, r * 0.94, 0, Math.PI * 2);
+        g.lineWidth = r * 0.10;
+        g.strokeStyle = '#180c37';
+        g.stroke();
+        const size = d * 1.26;
+        g.drawImage(boldSymbols[color], -size, -size, size * 2, size * 2);
+        g.restore();
+        return;
+      }
       g.drawImage(symbols[color], -d, -d, d * 2, d * 2);
+      if (!sparkle) { g.restore(); return; }
       const glint = this.sparks[color];
-      const pulse = Math.sin(time * 3 + color * 2 + a);
-      const big = r * (0.85 + 0.21 * pulse), small = r * (0.54 - 0.14 * pulse);
-      g.drawImage(glint, -r * 0.49 - big / 2, -r * 0.49 - big / 2, big, big);
-      g.drawImage(glint, r * 0.55 - small / 2, r * 0.36 - small / 2, small, small);
+      // Foil catches the light as different fibres cross the upper rim.
+      const phase = time * 3 + color * 2 + a + roll;
+      const pulse = Math.sin(phase), drift = Math.cos(phase) * r * 0.16;
+      const big = r * (0.79 + 0.35 * pulse), small = r * (0.54 - 0.19 * pulse);
+      g.drawImage(glint, -r * 0.51 - big / 2 + drift, -r * 0.54 - big / 2 - drift, big, big);
+      g.drawImage(glint, r * 0.59 - small / 2, r * 0.39 - small / 2 + drift, small, small);
       g.restore();
     }
 
@@ -180,6 +204,7 @@
   }
 
   Orbs.RAINBOW = COLORS.length;
+  Orbs.MYSTERY = COLORS.length + 1;
   MZ.Orbs = Orbs;
   MZ.COLORS = COLORS;
   MZ.makeCanvas = canvas;

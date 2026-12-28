@@ -165,6 +165,42 @@
 
   const click = (o, at, f, v) => strike(o, [[f, 0.9 * v, 0.011], [f * 1.62, 0.6 * v, 0.008], [f * 2.55, 0.3 * v, 0.005], [f * 0.4, 0.5 * v, 0.02]], at);
 
+  // Environmental cues play at irregular intervals. The common bed is soft
+  // filtered noise. Details such as drips and bird calls sit above it.
+  const environments = [
+    ['birds', 2100, 1240], ['waves', 380, 910], ['pebbles', 720, 340],
+    ['fizz', 1900, 3250], ['bells', 1200, 2400], ['splash', 800, 1450],
+    ['ice', 540, 960], ['crickets', 1250, 940], ['breeze', 380, 540], ['stars', 1700, 760],
+  ];
+  function ambience(name, from, to) {
+    const o = blank(2.6);
+    wind(o, { len: 2.6, f: [[0, from], [1.4, to], [2.6, from]], q: 1.9,
+      amp: [[0, 0], [0.7, 0.5], [1.5, 0.3], [1.9, 0.45], [2.6, 0]] });
+    if (name === 'birds' || name === 'crickets') {
+      const bird = name === 'birds';
+      for (const at of bird ? [0.3, 0.48, 1.4] : [0.2, 0.28, 0.36, 1.3, 1.38, 1.46]) {
+        glide(o, { at, len: 0.16, f: bird ? [[0, 1550], [0.06, 2630], [0.16, 1980]] : [[0, 3650], [0.06, 4000]],
+          amp: [[0, 0], [0.025, bird ? 0.43 : 0.16], [bird ? 0.16 : 0.06, 0]] });
+      }
+    }
+    if (name === 'pebbles' || name === 'fizz' || name === 'splash') {
+      const count = name === 'pebbles' ? 7 : name === 'fizz' ? 90 : 18;
+      for (let i = 0; i < count; i++) {
+        const at = 0.35 + rnd() * 1.6;
+        if (name === 'pebbles') click(o, at, 600 + rnd() * 650, 0.24);
+        else {
+          const f = (name === 'fizz' ? 1950 : 400) * (1 + rnd());
+          glide(o, { at, len: 0.04, f: [[0, f], [0.04, f * 1.8]], amp: [[0, 0], [0.006, 0.24], [0.04, 0]] });
+        }
+      }
+    }
+    if (name === 'ice' || name === 'bells' || name === 'stars') {
+      const f = { ice: 1960, bells: 1244, stars: 2093 }[name];
+      [1, 1.5, 2].forEach((m, i) => strike(o, [[m * f, 0.26, 0.29], [m * f * 2.04, 0.08, 0.13]], 0.3 + i * 0.43));
+    }
+    return finish(o, 0.65, 0.22);
+  }
+
   // --- one-shot sounds -------------------------------------------------------
   const HITS = {
     pop() { // a soap bubble with a sugar-glass edge
@@ -174,7 +210,46 @@
       wind(o, { f: [[0, 5200], [0.012, 3000]], amp: [[0, 0.7], [0.012, 0]], len: 0.012 });
       return finish(o, 0.85);
     },
-    clack() { const o = blank(0.14); click(o, 0, 2350, 1); strike(o, [[1180, 0.8, 0.026], [3100, 0.35, 0.018]]); return finish(o, 0.85); },
+    clack() { // the squish of a pom-pom, followed by a rustle of tinsel
+      const o = blank(0.17);
+      glide(o, { f: [[0, 580], [0.09, 240]], amp: [[0, 0], [0.006, 1], [0.1, 0]], len: 0.1 });
+      wind(o, { f: [[0, 2700], [0.15, 950]], amp: [[0, 0.75], [0.15, 0]], len: 0.15 });
+      return finish(o, 0.8);
+    },
+    swipe() {
+      return finish(wind(blank(0.4), { f: [[0, 600], [0.15, 4100], [0.4, 800]], q: 2,
+        amp: [[0, 0], [0.15, 1], [0.4, 0]], len: 0.4 }), 0.78);
+    },
+    rainbow() {
+      const o = blank(0.95);
+      for (let i = 0; i < 7; i++) strike(o, [[690 * 2 ** (i / 3), 0.64, 0.16]], i * 0.062);
+      return finish(o, 0.7);
+    },
+    tuna() {
+      const o = blank(0.65);
+      click(o, 0, 1250, 0.5);
+      strike(o, [[830, 1, 0.13], [1960, 0.43, 0.15]], 0.08);
+      wind(o, { at: 0.1, f: [[0, 3200], [0.4, 1400]], amp: [[0, 0.7], [0.4, 0]], len: 0.4 });
+      return finish(o, 0.8);
+    },
+    shield() {
+      const o = blank(0.88);
+      for (const f of [440, 660, 880]) strike(o, [[f, 1, 0.22], [2.71 * f, 0.3, 0.12]]);
+      return finish(o, 0.68);
+    },
+    feather() {
+      const o = blank(0.82);
+      for (const at of [0, 0.13, 0.3, 0.52]) wind(o, { at, f: [[0, 2700], [0.26, 650]], q: 2,
+        amp: [[0, 0], [0.055, 1 - at], [0.26, 0]], len: 0.26 });
+      return finish(o, 0.68);
+    },
+    magnet() {
+      const o = blank(0.75);
+      for (const d of [-1, 1]) glide(o, { f: [[0, 660 + 340 * d], [0.59, 660]],
+        amp: [[0, 0], [0.56, 1], [0.72, 0]], len: 0.72, bend: 0.3 });
+      click(o, 0.6, 1320, 0.8);
+      return finish(o, 0.7);
+    },
     knock() { const o = blank(0.2); click(o, 0, 1650, 1); click(o, 0.03, 1900, 0.55); click(o, 0.055, 2100, 0.3); return finish(o, 0.8); },
     shoot() {
       const o = blank(0.16);
@@ -258,6 +333,18 @@
     block() { const o = blank(0.09); strike(o, [[1180, 1, 0.018], [2240, 0.4, 0.01]]); return finish(o, 0.6); },
 
     // Kizzy
+    chirp: () => voice({
+      len: 0.23, trill: 34, pitch: [[0, 520], [0.16, 960], [0.23, 880]], amp: [[0, 0], [0.04, 1], [0.23, 0]],
+      mouth: [[[0, 760], [0.23, 1360]], [[0, 1820], [0.23, 2600]], [[0, 3200], [0.23, 4200]]],
+    }),
+    yawn: () => voice({
+      len: 1.52, breath: 0.75, pitch: [[0, 310], [0.52, 535], [0.93, 490], [1.52, 250]], amp: [[0, 0], [0.42, 0.8], [0.8, 1], [1.52, 0]],
+      mouth: [[[0, 530], [0.65, 1330], [1.52, 460]], [[0, 1500], [0.65, 2140], [1.52, 1200]], [[0, 2950], [1.52, 2400]]],
+    }),
+    grumble: () => voice({
+      len: 0.46, trill: 21, breath: 0.42, pitch: [[0, 440], [0.19, 395], [0.46, 255]], amp: [[0, 0], [0.08, 1], [0.46, 0]],
+      mouth: [[[0, 710], [0.46, 410]], [[0, 1700], [0.46, 1100]], [[0, 3100], [0.46, 2300]]],
+    }),
     meow: () => voice({
       len: 0.72, pitch: [[0, 470], [0.18, 690], [0.36, 640], [0.72, 400]], amp: [[0, 0], [0.05, 0.35], [0.17, 1], [0.45, 0.8], [0.72, 0]],
       mouth: [[[0, 520], [0.2, 1450], [0.42, 1250], [0.72, 620]], [[0, 2500], [0.2, 2350], [0.45, 1900], [0.72, 1250]], [[0, 3700], [0.72, 3300]]],
@@ -288,11 +375,14 @@
     },
   };
 
+  for (const [name, from, to] of environments) HITS[name] = () => ambience(name, from, to);
+
   // Results are kept: each sound is only ever worked out once.
   const made = {};
   MZ.synth = {
     SR,
     names: Object.keys(HITS),
+    ambience: environments.map(([name]) => name),
     tuned: Object.keys(TUNED),
     hit(name) {
       if (!made[name]) { seed = 7 + name.length * 131; made[name] = HITS[name](); }

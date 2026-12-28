@@ -35,13 +35,14 @@ test('stars measure a single run, never regress and never stack on repeat', () =
   assert.equal(total(save), 3);
 });
 
-test('all eight rewards unlock once, can be equipped, and never consume stars', () => {
+test('all star rewards unlock once, can be equipped, and never consume stars', () => {
   const save = { reached: 0 };
   restore(save);
   const unlocks = [];
   for (let i = 0; i < 30; i++) unlocks.push(...clear(save, i, 2, 500).unlocked);
-  const items = Object.values(catalog).flat().filter(([, cost]) => cost > 0);
-  assert.deepEqual(unlocks.sort(), items.map(([name]) => name).sort());
+  const items = Object.values(catalog).flat().filter(([, cost, metric]) => cost > 0 && !metric);
+  const stars = items.map(([name]) => name);
+  assert.deepEqual(unlocks.filter(name => stars.includes(name)).sort(), stars.sort());
   for (let collar = 0; collar < 5; collar++) for (let accessory = 0; accessory < 5; accessory++) {
     const s = { ...save, collar, accessory };
     restore(s);
