@@ -162,7 +162,7 @@
     view.accessory = save.accessory;
     view.showAim = false;
     $('star-total').textContent = '★ ' + total(save) + ' / ' + LEVELS.length * 3;
-    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.2.1';
+    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.2.2';
     show('title');
   }
 
@@ -778,6 +778,13 @@
 
   let later = 0;
   const resized = () => { relayout(); clearTimeout(later); later = setTimeout(relayout, 250); };
+  // Safari can change the toolbar or safe area without a window resize.
+  if (root.ResizeObserver) {
+    const observer = new ResizeObserver(() => {
+      if (screen === 'play' || screen === 'title') relayout();
+    });
+    for (const el of [art, $('stage'), $('ground')]) observer.observe(el);
+  }
   root.addEventListener('resize', resized);
   root.addEventListener('orientationchange', resized);
   document.addEventListener('visibilitychange', () => { if (document.hidden) { aiming = finger = null; pause(); } });

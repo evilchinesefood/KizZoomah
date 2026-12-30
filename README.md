@@ -1,4 +1,4 @@
-# KizZoomah 2.2.1
+# KizZoomah 2.2.2
 
 **[Play KizZoomah in your browser](https://dev.jdayers.com/kizzoomah/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
 
@@ -72,13 +72,14 @@ python3 -m http.server 8123 --bind 127.0.0.1
 
 Open [localhost on port 8123](http://localhost:8123/).
 
-To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `art/`, `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play. Update the worker cache name, versioned CSS and JS links, title screen version and package version together.
+To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `art/`, `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play. Update the worker cache name, versioned CSS, JS, manifest and icon links, title screen version and package version together.
 
 ## Change the game
 
 | To change | Start here |
 | --- | --- |
 | Kizzy’s fur, eyes, nose and collar | [kizzy.js](js/kizzy.js) and [painted artwork](art/) |
+| Favicon and Home Screen icons | [make-icons.js](tools/make-icons.js) and [manifest.webmanifest](manifest.webmanifest) |
 | Worlds, level speeds and scoring targets | [levels.js](js/levels.js) |
 | Track shapes | [tracks.js](js/tracks.js) |
 | Matching, power-ups and scoring | [engine.js](js/engine.js) |
@@ -91,6 +92,8 @@ To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `ar
 Append new worlds at the end of the list. Existing saves identify levels by number.
 
 ## Checks
+
+On iPhone, check Safari and the installed Home Screen app separately. Open Settings and make sure the heading and Done button stay below the status bar blur. Start a level and check that the scenery continues behind the lower toolbar while the track and touch targets stay above it. Rotate the phone and verify that the aim follows your finger. Browser automation exercises the layout with simulated insets, but only iOS draws the system bars.
 
 With a current Node.js release, run the rules, track and sound tests directly. The two bot examples play 24 games per level with different delays between shots and different aiming accuracy.
 

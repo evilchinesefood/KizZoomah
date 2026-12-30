@@ -219,6 +219,30 @@ const PHONE = devices['iPhone 14 Pro'];
         return v.bits.some(b => b.sprite && b.floor != null) && v.bits.some(b => b.sprite && b.floor == null);
       }));
     },
+    async 'Safari artwork extends past the controls and Settings clears the status bar'() {
+      const { page } = await open();
+      await page.addStyleTag({ content: ':root { --safe-top: 59px; --top: calc(var(--safe-top) + 24px); --bottom: 34px; --bleed: 128px; }' });
+      const checkGround = () => page.waitForFunction(() => {
+        const ground = document.getElementById('ground'), game = document.getElementById('game');
+        const { dpr } = MZ.debug.view.view;
+        return game.clientHeight === innerHeight && ground.clientHeight === game.clientHeight + 128 &&
+          ground.height === Math.round(ground.clientHeight * dpr) && game.height === Math.round(game.clientHeight * dpr) &&
+          ground.getContext('2d').getImageData(0, ground.height - 1, 1, 1).data[3] === 255;
+      }, null, { timeout: 3000 });
+      await checkGround();
+      await page.tap('#settings');
+      const prefs = await page.locator('#prefs').boundingBox();
+      assert.ok(prefs.y >= 59 + 24 && prefs.y + prefs.height <= page.viewportSize().height - 34);
+      await page.tap('#done');
+      await page.tap('#continue');
+      await checkGround();
+      const hud = await page.locator('#hud').boundingBox();
+      assert.ok(hud.y >= 59 + 24);
+      await page.setViewportSize({ width: 393, height: 720 });
+      await checkGround();
+      const stage = await page.locator('#stage').boundingBox();
+      assert.ok(stage.y + stage.height <= 720 - 34);
+    },
     async 'offline reload resumes the same level'() {
       const context = await browser.newContext(PHONE);
       try {
@@ -233,6 +257,17 @@ const PHONE = devices['iPhone 14 Pro'];
         await context.setOffline(true);
         await page.reload();
         await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
+        const iconSizes = await page.evaluate(async () => {
+          const manifest = await (await fetch(document.querySelector('link[rel=manifest]').href)).json();
+          const urls = [...document.querySelectorAll('link[rel=icon], link[rel=apple-touch-icon]')].map(link => link.href);
+          return Promise.all([...urls, ...manifest.icons.map(icon => icon.src)].map(async src => {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            return img.naturalWidth;
+          }));
+        });
+        assert.deepEqual(iconSizes, [64, 180, 192, 512, 512]);
         await page.tap('#continue');
         await page.waitForSelector('#dialog-buttons button');
         assert.equal(await page.textContent('#dialog-title'), 'Welcome back');

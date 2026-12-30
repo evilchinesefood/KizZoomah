@@ -54,9 +54,10 @@
     // rect: the area (CSS pixels) the board must fit in. size: the whole
     // picture, if that isn't the screen.
     layout(level, tracks, rect, size) {
-      const cw = size ? size.width : root.innerWidth, ch = size ? size.height : root.innerHeight;
+      const { width: cw, height: ch } = size || this.canvas.getBoundingClientRect();
+      const groundHeight = size ? ch : this.ground.getBoundingClientRect().height;
       let dpr = Math.min(size ? 2 : 3, root.devicePixelRatio || 1);
-      dpr = Math.min(dpr, Math.sqrt(4.2e6 / Math.max(1, cw * ch)));
+      dpr = Math.min(dpr, Math.sqrt(4.2e6 / Math.max(1, cw * groundHeight)));
       const boxW = MZ.W, boxH = level.loop ? 1000 : MZ.H;
       const wide = !level.loop && rect.width > rect.height;
       const fitW = wide ? boxH : boxW, fitH = wide ? boxW : boxH;
@@ -72,18 +73,18 @@
           : (u, v) => [(u * dpr - ox) / k, (v * dpr - oy) / k],
         angle: wide ? (a) => a - Math.PI / 2 : (a) => a,
       };
-      const key = [level.id, view.w, view.h, ox.toFixed(1), oy.toFixed(1), k.toFixed(4)].join();
+      const groundH = Math.round(groundHeight * dpr);
+      const key = [level.id, view.w, view.h, groundH, ox.toFixed(1), oy.toFixed(1), k.toFixed(4)].join();
       this.level = level;
       this.tracks = tracks;
       if (key === this.key) return;
       this.view = view;
       this.swipe = null;
       this.key = key;
-      for (const c of [this.ground, this.canvas]) {
-        c.width = view.w;
-        c.height = view.h;
-      }
-      this.ground.getContext('2d').drawImage(MZ.paintGround(level, tracks, view), 0, 0);
+      this.canvas.width = this.ground.width = view.w;
+      this.canvas.height = view.h;
+      this.ground.height = groundH;
+      this.ground.getContext('2d').drawImage(MZ.paintGround(level, tracks, view, groundH), 0, 0);
       this.covers = level.loop ? null : MZ.paintCovers(level, tracks, view);
       this.coverBoxes = level.loop ? [] : this.boxes(tracks, view);
       if (!this.orbs || Math.abs(this.orbScale - k) > 0.001) {

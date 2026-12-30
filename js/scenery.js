@@ -482,21 +482,21 @@
     }
   };
 
-  // Ground, candy and track. Returns a canvas the size of the screen.
-  MZ.paintGround = function (level, tracks, view) {
-    if (level.loop) return paintTitle(view);
+  // Extend scenery under the toolbar without moving the tracks or animated props.
+  MZ.paintGround = function (level, tracks, view, height = view.h) {
+    if (level.loop) return paintTitle({ ...view, h: height });
     const look = MZ.WORLDS[level.world].look;
-    const c = MZ.makeCanvas(view.w, view.h), g = c.getContext('2d');
+    const c = MZ.makeCanvas(view.w, height), g = c.getContext('2d');
     const k = view.scale, rnd = seeded(level.id + 5);
 
-    const sky = g.createLinearGradient(0, 0, view.w * 0.35, view.h);
+    const sky = g.createLinearGradient(0, 0, view.w * 0.35, height);
     sky.addColorStop(0, look.bg[0]);
     sky.addColorStop(1, look.bg[1]);
     g.fillStyle = sky;
-    g.fillRect(0, 0, view.w, view.h);
+    g.fillRect(0, 0, view.w, height);
 
     for (let i = 0; i < 9; i++) { // pools of icing
-      const x = rnd() * view.w, y = rnd() * view.h, r = (150 + rnd() * 190) * k;
+      const x = rnd() * view.w, y = rnd() * height, r = (150 + rnd() * 190) * k;
       g.fillStyle = look.blob[i % 2];
       g.globalAlpha = 0.6;
       g.beginPath();
@@ -511,7 +511,7 @@
 
     g.lineCap = 'round'; // sprinkles
     for (let i = 0; i < 240; i++) {
-      const x = rnd() * view.w, y = rnd() * view.h, a = rnd() * 7;
+      const x = rnd() * view.w, y = rnd() * height, a = rnd() * 7;
       g.strokeStyle = look.decor[i % look.decor.length];
       g.globalAlpha = 0.55;
       g.lineWidth = 6 * k;
@@ -536,7 +536,7 @@
       const inside = i < 100 && pockets.length < 5;
       const r = (inside ? 36 + rnd() * 27 : placed.length < 12 ? 44 + rnd() * 26 : 20 + rnd() * 20) * k;
       const x = inside ? middle[0] + (rnd() * 2 - 1) * (halfW - r) : rnd() * view.w;
-      const y = inside ? middle[1] + (rnd() * 2 - 1) * (halfH - r) : rnd() * view.h;
+      const y = inside ? middle[1] + (rnd() * 2 - 1) * (halfH - r) : rnd() * height;
       if (Math.hypot(x - kiz[0], y - kiz[1]) < r + 150 * k) continue;
       if (pts.some((p) => Math.hypot(x - p[0], y - p[1]) < r * 1.25 + 58 * k)) continue;
       if (placed.some((p) => Math.hypot(x - p[0], y - p[1]) < (r + p[2]) * 1.35)) continue;
@@ -562,17 +562,17 @@
     }
     g.globalAlpha = 0.32; // settle the candy back so the orbs stay in front
     g.fillStyle = sky;
-    g.fillRect(0, 0, view.w, view.h);
+    g.fillRect(0, 0, view.w, height);
     g.globalAlpha = 1;
 
     // Diffuse light in the upper left, with shading under the outside edges.
-    const light = g.createRadialGradient(view.w * 0.32, view.h * 0.24, 0,
-      view.w * 0.45, view.h * 0.44, Math.hypot(view.w, view.h) * 0.62);
+    const light = g.createRadialGradient(view.w * 0.32, height * 0.24, 0,
+      view.w * 0.45, height * 0.44, Math.hypot(view.w, height) * 0.62);
     light.addColorStop(0, 'rgba(255,255,244,.16)');
     light.addColorStop(0.6, 'rgba(255,249,240,0)');
     light.addColorStop(1, 'rgba(63,12,65,.14)');
     g.fillStyle = light;
-    g.fillRect(0, 0, view.w, view.h);
+    g.fillRect(0, 0, view.w, height);
 
     tracks.forEach((t) => drawTrack(g, t, look, view));
     return c;

@@ -9,3 +9,5 @@ node_modules/
 *.pem
 *.p12
 .npmrc
+# Allow web icons even when the macOS Finder Icon? pattern is ignored globally.
+!icons/
