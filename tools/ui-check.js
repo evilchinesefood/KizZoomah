@@ -6,7 +6,7 @@ const URL = process.env.URL || 'http://localhost:8123/';
 const PHONE = devices['iPhone 14 Pro'];
 
 (async () => {
-  const browser = await chromium.launch({ args: ['--autoplay-policy=user-gesture-required'] });
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN, args: ['--autoplay-policy=user-gesture-required'] });
   const errors = [];
   async function open(saved, phone) {
     const context = await browser.newContext({ ...(phone || PHONE), serviceWorkers: 'block' });
@@ -23,6 +23,71 @@ const PHONE = devices['iPhone 14 Pro'];
     return { context, page, cdp, touch, at, state };
   }
   const checks = {
+    async 'home ring shoots by touch without starting a level or touching the save'() {
+      const { page, at, touch } = await open({ adv: { level: 2, score: 1200, lives: 2 } });
+      const saved = () => page.evaluate(() => localStorage.getItem('mariazuma.v1'));
+      const before = await saved();
+      const fire = async (x, y) => {
+        const point = await at(x, y);
+        await touch('touchStart', point);
+        await touch('touchEnd');
+      };
+      const colors = () => page.evaluate(() => MZ.debug.ring.slots.map(slot => slot.color));
+      const initial = await colors();
+      await fire(875, 500);
+      await page.waitForFunction(() => MZ.debug.ring.current === 1 && !MZ.debug.ring.shot);
+      assert.notDeepEqual(await colors(), initial);
+      await touch('touchStart', await at(500, 125));
+      await touch('touchMove', await at(500, 500));
+      await touch('touchEnd');
+      assert.equal(await page.evaluate(() => MZ.debug.ring.current), 1, 'sliding back cancels');
+      await page.setViewportSize({ width: 852, height: 393 });
+      await page.waitForTimeout(350);
+      await touch('touchStart', await at(500, 500));
+      await touch('touchMove', await at(500, 875));
+      await touch('touchEnd');
+      await page.waitForFunction(() => MZ.debug.ring.current === 2 && !MZ.debug.ring.shot);
+      await page.focus('#art');
+      await page.keyboard.press('Space');
+      await page.waitForFunction(() => MZ.debug.ring.current === 3 && !MZ.debug.ring.shot);
+      assert.equal(await saved(), before);
+      assert.ok(await page.evaluate(() => MZ.debug.engine === null && !document.getElementById('title').hidden));
+      await fire(500, 500);
+      assert.equal(await page.evaluate(() => MZ.debug.save.stats.pets), 1);
+      await page.tap('#continue');
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.levelId), 2);
+    },
+    async 'Kizzy renders in every outfit and keeps the loaded pom on the shot axis'() {
+      const { page } = await open();
+      const count = await page.evaluate(async () => {
+        await Promise.all([...document.images].map(img => img.decode()));
+        const canvas = MZ.makeCanvas(260, 260), g = canvas.getContext('2d', { willReadFrequently: true });
+        g.translate(130, 130);
+        const outfits = new Set();
+        for (let collar = 0; collar < MZ.progress.catalog.collar.length; collar++) {
+          for (let accessory = 0; accessory < MZ.progress.catalog.accessory.length; accessory++) {
+            g.clearRect(-130, -130, 260, 260);
+            const options = { t: 1, angle: -1.2, collar, accessory };
+            MZ.drawKizzy(g, { ...options, portrait: true });
+            if (!g.getImageData(130, 130, 1, 1).data[3]) throw Error('Missing face');
+            outfits.add(canvas.toDataURL());
+            const angle = accessory * Math.PI / 6;
+            let loaded = false;
+            MZ.drawKizzy(g, { ...options, angle, cur: 1, next: 2, aiming: true, hold: 1,
+              orb(c, x, y) {
+                if (c !== 1) return;
+                loaded = true;
+                if (Math.hypot(1.2 * x - MZ.HOLD * Math.cos(angle), 1.2 * y - MZ.HOLD * Math.sin(angle)) > 0.01)
+                  throw Error('Pom-pom drifted out of position');
+              },
+            });
+            if (!loaded) throw Error('Missing loaded pom-pom');
+          }
+        }
+        return outfits.size;
+      });
+      assert.equal(count, 169);
+    },
     async 'outfits preview, respect locks and persist across reloads'() {
       const { page } = await open({ reached: 1 });
       await page.tap('#wardrobe');
@@ -167,6 +232,7 @@ const PHONE = devices['iPhone 14 Pro'];
         const before = await page.evaluate(() => MZ.debug.engine.s.t);
         await context.setOffline(true);
         await page.reload();
+        await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
         await page.tap('#continue');
         await page.waitForSelector('#dialog-buttons button');
         assert.equal(await page.textContent('#dialog-title'), 'Welcome back');

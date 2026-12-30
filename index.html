@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <title>KizZoomah</title>
-<meta name="claude:search" content="Kizzy the cat shoots sparkly pom-poms from her frosted donut. Match three or more before the chain reaches the hungry gumdrop. Thirty adventure levels in ten sweet-shop worlds, plus Cozy and Endless modes. Swipe between worlds to pick a level. Tap or hold to aim, upright or sideways.">
+<meta name="claude:search" content="Kizzy the Snowshoe cat shoots sparkly pom-poms from her frosted donut. Match three or more before the chain reaches the candy chute. Thirty adventure levels in ten sweet-shop worlds, plus Cozy and Endless modes. Swipe between worlds to pick a level. Tap or hold to aim, upright or sideways.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="description" content="Match sparkly pom-poms with Kizzy the cat across 30 candy-colored levels.">
+<meta name="description" content="Match sparkly pom-poms with Kizzy the Snowshoe cat across 30 candy-colored levels.">
 <meta name="theme-color" content="#2a0a22">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -14,17 +14,21 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
-<link rel="stylesheet" href="css/style.css?v=2.2.0">
-<link rel="stylesheet" href="css/scrapbook.css?v=2.2.0">
-<link rel="stylesheet" href="css/settings.css?v=2.2.0">
+<link rel="stylesheet" href="css/style.css?v=2.2.1">
+<link rel="stylesheet" href="css/scrapbook.css?v=2.2.1">
+<link rel="stylesheet" href="css/settings.css?v=2.2.1">
 </head>
 <body data-screen="title">
+<img id="kizzy-face" hidden alt="" src="art/kizzy-face.webp" fetchpriority="high">
+<img id="kizzy-body" hidden alt="" src="art/kizzy-body.webp" fetchpriority="high">
 <canvas id="ground"></canvas>
 <canvas id="game"></canvas>
 
 <main id="title" class="screen">
   <h1>KizZoomah</h1>
-  <button id="art" aria-label="Pet Kizzy"></button>
+  <button id="art" aria-label="Shoot a pom-pom. Tap Kizzy to pet her.">
+    <span>Tap the ring to shoot</span>
+  </button>
   <div class="menu">
     <button id="continue" class="main"><span id="continue-what">Play</span><small id="continue-where"></small></button>
     <div class="modes">
@@ -106,7 +110,7 @@
       <div id="zoom-label"><b id="zoom-name">Zoomies</b><span id="charge"></span></div>
       <div id="zoom-meter"><div id="zoom-fill"></div></div>
     </div>
-    <div class="lives"><svg viewBox="0 0 100 100" role="img" aria-label="Lives"><path fill="#fff0ee" d="M10 58 14 12 38 26h24L86 12l4 46c0 22-18 34-40 34S10 80 10 58z"/><ellipse cx="33" cy="53" rx="10" ry="11" fill="#2a0a22"/><ellipse cx="67" cy="53" rx="10" ry="11" fill="#2a0a22"/><path d="M44 67h12l-6 7z" fill="#d42b62"/></svg><span id="lives">3</span></div>
+    <div class="lives"><img src="art/kizzy-face.webp" alt="Lives"><span id="lives">3</span></div>
     <button id="pause" class="icon" aria-label="Pause"><svg viewBox="0 0 24 24"><rect x="5" y="4" width="5" height="16" rx="2"/><rect x="14" y="4" width="5" height="16" rx="2"/></svg></button>
   </div>
   <div id="stage"></div>
@@ -121,7 +125,7 @@
       <li><b>Tap</b> to shoot or <b>hold and slide</b> to aim. With aim preview on, a check means a match. Release to fire.</li>
       <li><b>Tap Kizzy</b> to swap the pom-poms in her paws and on her collar.</li>
       <li>Match <b>three or more</b>. Matching colors across a gap snap together for a combo.</li>
-      <li>Fill the gold meter to stop new pom-poms in Adventure. Clear the rest before they reach the gumdrop.</li>
+      <li>Fill the gold meter to stop new pom-poms in Adventure. Clear the rest before they reach the candy chute.</li>
       <li data-requires="zoomies"><b>Zoomies!</b> Eight matches give Kizzy six seconds of rainbow shots that copy the color they hit. Enable Hold to fire to shoot rapidly.</li>
       <li data-requires="zoomies superZoom">Make four more matches during Zoomies for <b>Super</b> and double points.</li>
       <li data-requires="zoomies superZoom megaZoom">Chain a ×3 combo during Super for a <b>Mega</b> blast.</li>
@@ -148,21 +152,22 @@
   </div>
 </div>
 
-<script src="js/path.js?v=2.2.0"></script>
-<script src="js/tracks.js?v=2.2.0"></script>
-<script src="js/levels.js?v=2.2.0"></script>
-<script src="js/engine.js?v=2.2.0"></script>
-<script src="js/orbs.js?v=2.2.0"></script>
-<script src="js/kizzy.js?v=2.2.0"></script>
-<script src="js/scenery.js?v=2.2.0"></script>
-<script src="js/render.js?v=2.2.0"></script>
-<script src="js/synth.js?v=2.2.0"></script>
-<script src="js/songs.js?v=2.2.0"></script>
-<script src="js/audio.js?v=2.2.0"></script>
-<script src="js/progress.js?v=2.2.0"></script>
-<script src="js/wardrobe.js?v=2.2.0"></script>
-<script src="js/scrapbook.js?v=2.2.0"></script>
-<script src="js/settings.js?v=2.2.0"></script>
-<script src="js/main.js?v=2.2.0"></script>
+<script src="js/path.js?v=2.2.1"></script>
+<script src="js/tracks.js?v=2.2.1"></script>
+<script src="js/levels.js?v=2.2.1"></script>
+<script src="js/engine.js?v=2.2.1"></script>
+<script src="js/orbs.js?v=2.2.1"></script>
+<script src="js/kizzy.js?v=2.2.1"></script>
+<script src="js/scenery.js?v=2.2.1"></script>
+<script src="js/home.js?v=2.2.1"></script>
+<script src="js/render.js?v=2.2.1"></script>
+<script src="js/synth.js?v=2.2.1"></script>
+<script src="js/songs.js?v=2.2.1"></script>
+<script src="js/audio.js?v=2.2.1"></script>
+<script src="js/progress.js?v=2.2.1"></script>
+<script src="js/wardrobe.js?v=2.2.1"></script>
+<script src="js/scrapbook.js?v=2.2.1"></script>
+<script src="js/settings.js?v=2.2.1"></script>
+<script src="js/main.js?v=2.2.1"></script>
 </body>
 </html>

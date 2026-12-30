@@ -43,7 +43,8 @@
   let worried = false;
   let queued = false; // a tap during the reload still counts
 
-  let look = null, hintTimer;
+  const art = $('art');
+  let ring, aiming = null, look = null, hintTimer;
   const preferences = MZ.prefs.setup(save, () => {
     applyPreferences();
     if (engine) {
@@ -84,6 +85,7 @@
 
   // --- screens -------------------------------------------------------------
   function show(name) {
+    aiming = null;
     screen = name;
     $('hint').hidden = true;
     for (const s of ['title', 'pick', 'play', 'closet', 'scrapbook']) $(s).hidden = s !== name;
@@ -93,7 +95,12 @@
 
   function relayout() {
     if (screen === 'play' && engine) view.layout(engine.level, engine.tracks, $('stage').getBoundingClientRect());
-    else if (screen === 'title') view.layout(MZ.TITLE, MZ.titleTracks(), $('art').getBoundingClientRect());
+    else if (screen === 'title') {
+      const { left, top, width, height } = art.getBoundingClientRect();
+      const label = art.querySelector('span');
+      label.hidden = height < 150;
+      view.layout(MZ.TITLE, [], { left, top, width, height: height - label.offsetHeight });
+    }
     else if (screen === 'pick') layoutPick();
   }
 
@@ -139,6 +146,7 @@
     audio.hurry(0);
     audio.rolling(0);
     audio.music(true, -1);
+    ring = new MZ.HomeRing();
     view.idle = 0;
     look = null;
     view.banners = [];
@@ -154,7 +162,7 @@
     view.accessory = save.accessory;
     view.showAim = false;
     $('star-total').textContent = '★ ' + total(save) + ' / ' + LEVELS.length * 3;
-    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.2';
+    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.2.1';
     show('title');
   }
 
@@ -352,7 +360,7 @@
     view.notes = [];
     view.banners = [];
     view.joy = 0;
-    view.gape = 0;
+    view.chuteOpen = 0;
     view.showAim = false;
     if (mode !== 'replay') save.last = mode;
     $('star-time').hidden = mode === 'endless' || mode === 'cozy';
@@ -451,7 +459,7 @@
       const old = save.endless[id] || 0;
       if (s.score > old) save.endless[id] = s.score;
       results = {
-        title: old && s.score > old ? 'New best score!' : 'All gobbled up',
+        title: old && s.score > old ? 'New best score!' : 'Into the chute!',
         stats: [['Score', num(s.score)], ['Round', s.round], combo, ['Best score', num(Math.max(old, s.score))]],
         buttons: [['Play again', () => start(id, 'endless')], ['Pick a track', () => goPick('endless'), true], home],
       };
@@ -479,7 +487,7 @@
     } else if (--adv.lives > 0) {
       lives = adv.lives;
       results = {
-        title: 'All gobbled up', text: lives === 1 ? 'One life left.' : `${lives} lives left.`,
+        title: 'Into the chute!', text: lives === 1 ? 'One life left.' : `${lives} lives left.`,
         buttons: [['Try again', () => start(id, 'adventure')], home],
       };
     } else {
@@ -645,14 +653,49 @@
   press('pause', () => pause());
   $('continue').addEventListener('click', () => audio.play('tap'));
   let pets = 0;
-  $('art').addEventListener('pointermove', e => {
-    if (view.quiet || view.idle >= 30) return;
-    const [x, y] = view.view.toScreen(...MZ.TITLE.kizzy);
-    look = Math.atan2(e.clientY * view.view.dpr - y, e.clientX * view.view.dpr - x);
+  function homeAngle(e) {
+    const [x, y] = view.view.toWorld(e.clientX, e.clientY);
+    const [cx, cy] = MZ.TITLE.kizzy;
+    // The ears and white toes extend above and below her shoulders.
+    return Math.hypot((x - cx) / 205, (y - cy) / 288) < 1 ? null : Math.atan2(y - cy, x - cx);
+  }
+
+  function shootHome(angle) {
+    if (!ring.fire(angle)) return;
     view.idle = 0;
+    look = angle;
+    view.push = view.mouth = 1;
+    audio.play('shoot', { pan: Math.cos(angle) * 0.5 });
+  }
+
+  art.addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !e.isPrimary) return;
+    const angle = homeAngle(e);
+    aiming = { id: e.pointerId, fromCat: angle === null };
+    art.setPointerCapture(e.pointerId);
+    look = angle;
+    if (angle !== null) view.idle = 0;
   });
-  $('art').addEventListener('pointerleave', () => { look = null; });
-  $('art').addEventListener('click', () => { // pet Kizzy
+  art.addEventListener('pointermove', e => {
+    if (!e.isPrimary || (!aiming && (view.quiet || view.idle >= 30))) return;
+    look = homeAngle(e);
+    if (look !== null) view.idle = 0;
+  });
+  art.addEventListener('pointerup', e => {
+    if (aiming?.id !== e.pointerId) return;
+    const angle = homeAngle(e), { fromCat } = aiming;
+    aiming = null;
+    const rect = art.getBoundingClientRect();
+    if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) return;
+    if (angle !== null) shootHome(angle);
+    else if (fromCat) pet();
+  });
+  art.addEventListener('lostpointercapture', e => { if (aiming?.id === e.pointerId) aiming = null; });
+  art.addEventListener('pointerleave', () => { if (!aiming) look = null; });
+  // Keyboard and assistive activation have no pointer coordinates.
+  art.addEventListener('click', e => { if (e.detail === 0) shootHome(view.look ?? 0); });
+
+  function pet() {
     const woke = !view.quiet && view.idle >= 30;
     view.idle = 0;
     view.joy = 2.2;
@@ -660,7 +703,24 @@
     store();
     if (woke) return audio.play('chirp');
     if (++pets % 3) { view.mouth = 1; audio.play('meow'); } else audio.play('purr');
-  });
+  }
+
+  function drawHome(dt) {
+    if (aiming === null || look === null) {
+      if (view.idle < 27 && view.idle + dt >= 27 && !view.quiet) audio.play('yawn');
+      view.idle += dt;
+    }
+    const hits = ring.update(dt, view.quiet);
+    if (hits) {
+      const [x, y] = MZ.TITLE.kizzy;
+      for (const { angle, color } of hits) {
+        view.burst(...view.view.toScreen(x + MZ.TITLE.radius * Math.cos(angle), y + MZ.TITLE.radius * Math.sin(angle)), color);
+      }
+      audio.play('match', { n: hits.length, depth: 0, pan: Math.cos(hits[0].angle) * 0.5 });
+      if (hits.length > 1) view.joy = 0.7;
+    }
+    view.drawFrame(dt, null, { ring, look: view.idle < 3 ? look : null, aiming: aiming !== null && look !== null });
+  }
 
   function sound() {
     for (const name of ['music', 'sfx']) {
@@ -710,9 +770,7 @@
       }
       view.drawFrame(paused ? 0 : dt, engine);
     } else if (screen === 'title') {
-      if (view.idle < 27 && view.idle + dt >= 27 && !view.quiet) audio.play('yawn');
-      view.idle += dt;
-      view.drawFrame(dt, null, { look: view.idle < 3 ? look : null });
+      drawHome(dt);
     } else if (screen === 'pick' && !view.quiet && save.settings.environments) {
       $('worlds').children[LEVELS[pick.id].world].querySelector('canvas')?.animate(dt);
     }
@@ -722,7 +780,7 @@
   const resized = () => { relayout(); clearTimeout(later); later = setTimeout(relayout, 250); };
   root.addEventListener('resize', resized);
   root.addEventListener('orientationchange', resized);
-  document.addEventListener('visibilitychange', () => { if (document.hidden) { finger = null; pause(); } });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { aiming = finger = null; pause(); } });
   root.addEventListener('pagehide', () => { if (engine) keepRun(); });
 
   // --- start -----------------------------------------------------------------
@@ -746,5 +804,5 @@
     try { navigator.serviceWorker.register('sw.js').catch(nothing); } catch (e) { /* not allowed here */ }
   }
 
-  MZ.debug = { get engine() { return engine; }, view, save, start, goPick, pause };
+  MZ.debug = { get ring() { return ring; }, get engine() { return engine; }, view, save, start, goPick, pause };
 })(window);

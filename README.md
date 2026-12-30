@@ -1,14 +1,16 @@
-# KizZoomah 2.2
+# KizZoomah 2.2.1
 
 **[Play KizZoomah in your browser](https://dev.jdayers.com/kizzoomah/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
 
-Kizzy has a sparkly pom-pom in her paws and a spare on her collar. Shoot into the rolling chain to match three or more of the same color before it reaches the hungry gumdrop.
+[Kizzy the Snowshoe cat](screenshots/kizzy.png) has a sparkly pom-pom in her paws and a spare on her collar. Shoot into the rolling chain to match three or more of the same color before it reaches the candy chute.
 
 | Lollipop Lagoon | Choosing a world | Starlight Sundae |
 | :---: | :---: | :---: |
 | ![Kizzy previews a shot on a heart-shaped track](screenshots/lollipop-lagoon.png) | ![Adventure shows the three tracks in Cupcake Canyon](screenshots/cupcake-canyon.png) | ![Zoomies are active on the star track](screenshots/starlight-sundae.png) |
 
 ## How to play
+
+**On Home**, tap the ring to shoot a pom-pom, or hold and slide to pick a target. Match the color to pop a whole group. The ring refills and your saved game stays put. Tap Kizzy in the center to pet her. With the ring focused, press Enter or Space to shoot.
 
 Fill the gold meter to stop new pom-poms from arriving, then clear the board. Try clearing a group between two pom-poms of the same color. They snap together across the gap and can start a second match. Shoot through a gap or hit the golden fish for bonus points.
 
@@ -70,13 +72,13 @@ python3 -m http.server 8123 --bind 127.0.0.1
 
 Open [localhost on port 8123](http://localhost:8123/).
 
-To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play. Update the worker cache name, versioned CSS and JS links, title screen version and package version together.
+To host the game, copy `index.html`, `manifest.webmanifest`, `sw.js` and the `art/`, `css/`, `js/`, `fonts/` and `icons/` folders to the same directory on an HTTPS site. Keep the relative paths intact. List new runtime files in [sw.js](sw.js) for offline play. Update the worker cache name, versioned CSS and JS links, title screen version and package version together.
 
 ## Change the game
 
 | To change | Start here |
 | --- | --- |
-| Kizzy’s fur, eyes, nose and collar | [kizzy.js](js/kizzy.js) |
+| Kizzy’s fur, eyes, nose and collar | [kizzy.js](js/kizzy.js) and [painted artwork](art/) |
 | Worlds, level speeds and scoring targets | [levels.js](js/levels.js) |
 | Track shapes | [tracks.js](js/tracks.js) |
 | Matching, power-ups and scoring | [engine.js](js/engine.js) |

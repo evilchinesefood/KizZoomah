@@ -245,7 +245,7 @@
     }
     g.globalAlpha = 1;
     g.beginPath();
-    g.arc(x, y, 375 * k, 0, Math.PI * 2);
+    g.arc(x, y, MZ.TITLE.radius * k, 0, Math.PI * 2);
     g.closePath();
     for (const [w, color] of [[92, '#ffb3c4'], [84, '#2a0a22'], [70, '#3d1030']]) {
       g.lineWidth = w * k;
@@ -259,10 +259,6 @@
     q.addColorStop(1, '#ff9db4');
     g.fillStyle = q;
     dot(g, x, y, 308 * k);
-    g.fillStyle = 'rgba(125,31,82,.3)'; // Kizzy's shadow
-    g.beginPath();
-    g.ellipse(x + 14 * k, y + 150 * k, 175 * k, 44 * k, 0, 0, 7);
-    g.fill();
     return c;
   }
 
@@ -621,64 +617,39 @@
     return c;
   };
 
-  // The hungry gumdrop at the end of the track. open: 0 asleep, 1 gaping.
-  MZ.drawGobbler = function (g, r, open, t, color) {
-    const wob = Math.sin(t * (3 + open * 12)) * 0.025 * (1 + open);
+  // A candy-striped exit. The opening widens as the chain approaches.
+  MZ.drawChute = function (g, r, open, t, color) {
     g.save();
-    g.fillStyle = 'rgba(50,0,60,.35)';
-    g.beginPath();
-    g.ellipse(r * 0.08, r * 0.16, r * 1.12, r * 1.08, 0, 0, 7);
-    g.fill();
-    g.scale(1 + wob, 1 - wob);
-    const q = g.createRadialGradient(-r * 0.4, -r * 0.5, r * 0.1, 0, 0, r * 1.15);
-    q.addColorStop(0, shade(color, 0.5));
-    q.addColorStop(0.5, color);
-    q.addColorStop(1, shade(color, -0.45));
-    g.fillStyle = q;
-    g.beginPath();
-    for (let i = 0; i <= 60; i++) {
-      const a = (i / 60) * Math.PI * 2, v = r * (1.05 + 0.045 * Math.sin(a * 10));
-      g.lineTo(Math.cos(a) * v, Math.sin(a) * v);
-    }
-    g.fill();
-    const mh = r * (0.16 + 0.42 * open), my = r * 0.28;
-    g.fillStyle = '#2a0528';
-    g.beginPath();
-    g.ellipse(0, my, r * 0.68, mh, 0, 0, 7);
-    g.fill();
-    g.save();
-    g.clip();
-    g.fillStyle = '#ff5f8f';
-    g.beginPath();
-    g.ellipse(0, my + mh * 0.95, r * 0.42, mh * 0.6, 0, 0, 7);
-    g.fill();
-    g.fillStyle = '#fff';
-    for (let i = -2; i <= 2; i++) {
+    g.scale(r, r);
+    g.fillStyle = '#39072568';
+    dot(g, 0.05, 0.12, 1.12);
+    g.fillStyle = shade(color, -0.6);
+    dot(g, 0, 0, 1.08);
+    const rim = g.createLinearGradient(0, -1, 0, 1);
+    rim.addColorStop(0, shade(color, 0.45));
+    rim.addColorStop(0.6, color);
+    rim.addColorStop(1, shade(color, -0.35));
+    g.fillStyle = rim;
+    dot(g, 0, 0, 1);
+    g.rotate(t * (0.18 + open * 0.55));
+    for (let i = 0; i < 10; i++) {
+      g.rotate(Math.PI / 5);
       g.beginPath();
-      g.moveTo(i * r * 0.26 - r * 0.12, my - mh - 2);
-      g.lineTo(i * r * 0.26 + r * 0.12, my - mh - 2);
-      g.lineTo(i * r * 0.26, my - mh * (1 - 0.5) + Math.abs(i) * r * 0.04);
+      g.arc(0, 0, 1, 0, 0.26);
+      g.arc(0, 0, 0.46, 0.65, 0.39, true);
+      g.closePath();
+      g.fillStyle = '#fff4da';
       g.fill();
     }
-    g.restore();
-    for (const s of [-1, 1]) {
-      g.save();
-      g.translate(s * r * 0.36, -r * 0.42);
-      if (open < 0.04) {
-        g.strokeStyle = '#2a0528';
-        g.lineWidth = r * 0.08;
-        g.lineCap = 'round';
-        g.beginPath();
-        g.arc(0, -r * 0.04, r * 0.16, 0.3, 2.84);
-        g.stroke();
-      } else {
-        g.fillStyle = '#fff';
-        dot(g, 0, 0, r * (0.2 + 0.07 * open));
-        g.fillStyle = '#2a0528';
-        dot(g, Math.cos(t * 2) * r * 0.05, r * 0.05, r * 0.11);
-      }
-      g.restore();
-    }
+    const hole = 0.51 + 0.26 * open;
+    g.fillStyle = '#ffbd68';
+    dot(g, 0, 0, hole + 0.055);
+    const inside = g.createRadialGradient(0, 0, 0, 0, 0, hole);
+    inside.addColorStop(0, '#120719');
+    inside.addColorStop(0.75, '#391130');
+    inside.addColorStop(1, '#6b2047');
+    g.fillStyle = inside;
+    dot(g, 0, 0, hole);
     g.restore();
   };
 

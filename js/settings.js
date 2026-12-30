@@ -15,7 +15,7 @@
       ['swipe', 'Paw Swipe', 'Sweep away eight nearby pom-poms.'],
       ['tuna', 'Tuna', 'Start or refill Zoomies.'],
       ['rainbow', 'Rainbow', 'Clear all visible pom-poms of this color.'],
-      ['shield', 'Shield', 'Rescue the chain once at the gumdrop.'],
+      ['shield', 'Shield', 'Rescue the chain once at the candy chute.'],
       ['feather', 'Feather', 'Fire three shots at once for six seconds.'],
       ['magnet', 'Magnet', 'Pull matching ends together faster for ten seconds.'],
       ['back', 'Reverse', 'Roll the chain backward.'],

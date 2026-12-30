@@ -1,11 +1,10 @@
-// Kizzy the cat, drawn entirely in code. Units are world units, centred on her.
+// Kizzy the Snowshoe. Painted coat layers with animated eyes, paws and tail. Units are world units, centred on her.
 (function (root) {
   const MZ = (root.MZ = root.MZ || {});
 
-  const COAT = { dark: '#17131f', mid: '#2c2538', light: '#564a6b', edge: '#8d7fa8' };
-  const EYES = { rim: '#5d7a12', main: '#b8d92b', glow: '#f3ff9a' };
-  const NOSE = '#f58bab';
-  const EAR = '#c9698d';
+  const COAT = { dark: '#200f11', mid: '#42201c', light: '#734032' };
+  const faceArt = document.getElementById('kizzy-face');
+  const bodyArt = document.getElementById('kizzy-body');
   const COLLARS = [
     ['#ff3f86'], ['#35e9bd'], ['#b68bff'], ['#ff8a39', '#ffe764', '#ff8a39'],
     ['#ff568e', '#ffe261', '#4af4c5', '#6aaeff', '#dc85ff'],
@@ -351,245 +350,53 @@
     }
   }
 
-  function ear(g, side, twitch) {
-    g.save();
-    g.scale(side, 1);
-    g.translate(34, -44);
-    g.rotate(0.16 + twitch);
-    const q = g.createLinearGradient(-20, -30, 20, 20);
-    q.addColorStop(0, COAT.light);
-    q.addColorStop(1, COAT.dark);
-    g.fillStyle = q;
-    g.beginPath();
-    g.moveTo(-26, 16);
-    g.quadraticCurveTo(-16, -34, 6, -46);
-    g.quadraticCurveTo(13, -48, 16, -40);
-    g.quadraticCurveTo(28, -8, 25, 26);
-    g.closePath();
-    g.fill();
-    g.fillStyle = EAR;
-    g.beginPath();
-    g.moveTo(-12, 8);
-    g.quadraticCurveTo(-6, -22, 7, -32);
-    g.quadraticCurveTo(17, -8, 15, 14);
-    g.closePath();
-    g.fill();
-    // Fine hairs curling over the pink inner ear.
-    g.strokeStyle = '#fdd8dcaa';
-    g.lineWidth = 2;
-    g.lineCap = 'round';
-    for (let i = 0; i < 3; i++) {
-      g.beginPath();
-      g.moveTo(-8 + 5 * i, 7);
-      g.quadraticCurveTo(-1 + 5 * i, 2, i * 4, -7 + 3 * i);
-      g.stroke();
-    }
-    g.restore();
-  }
-
+  // Align the moving pupils with the two painted irises. Keep the asymmetric
+  // blaze, black nose and separate white whisker pads in the original artwork.
   function eye(g, side, o) {
-    const w = 17, h = 18 * o.open;
     g.save();
-    g.translate(side * 25, -6);
-    if (o.mood === 'happy' || o.mood === 'lost' || h < 3) {
-      g.strokeStyle = EYES.main;
-      g.lineWidth = 5;
+    g.translate(side * 24, -8);
+    g.rotate(-side * 0.24);
+    if (o.open < 0.2 || o.mood === 'lost' || (o.mood === 'happy' && !o.zoom)) {
+      const lid = g.createRadialGradient(0, 0, 8, 0, 0, 16);
+      lid.addColorStop(0, '#261612');
+      lid.addColorStop(0.55, '#261612');
+      lid.addColorStop(1, '#26161200');
+      oval(g, 0, 0, 16, 16, lid);
       g.lineCap = 'round';
+      g.lineWidth = 2.8;
       g.beginPath();
-      if (o.mood === 'happy') g.arc(0, 7, 13, Math.PI * 1.15, Math.PI * 1.85);
-      else { g.moveTo(-13, 2); g.quadraticCurveTo(0, o.mood === 'lost' ? 15 : 8, 13, 2); }
-      g.stroke();
-      if (o.mood === 'lost') {
-        bead(g, 11 * side, 15, 5, '#89deff');
-        bead(g, 11 * side - 1.5, 13, 1.7, '#fff');
-      }
-      g.restore();
-      return;
-    }
-    g.beginPath();
-    g.ellipse(0, 0, w, h, side * 0.12, 0, 7);
-    g.save();
-    g.clip();
-    const q = g.createRadialGradient(0, 6, 2, 0, 0, 20);
-    q.addColorStop(0, EYES.glow);
-    q.addColorStop(0.55, EYES.main);
-    q.addColorStop(1, EYES.rim);
-    g.fillStyle = q;
-    g.fillRect(-22, -22, 44, 44);
-    const gaze = o.zoom ? 3 : o.aiming ? 7 : 5.5;
-    const lx = Math.cos(o.look) * gaze, ly = Math.sin(o.look) * gaze;
-    g.fillStyle = '#0b0810';
-    g.beginPath();
-    g.ellipse(lx, ly, o.zoom ? 11 + o.stage : o.mood === 'scared' ? 4.5 : o.aiming ? 6 : 8.5, o.mood === 'scared' ? 8 : 13, 0, 0, 7);
-    g.fill();
-    g.fillStyle = 'rgba(11,8,16,.28)';
-    g.fillRect(-22, -22, 44, 11);
-    if (o.zoom) star(g, lx, ly, 8 + o.stage);
-    bead(g, lx - 5, ly - 6, 4.6, '#fff');
-    bead(g, lx + 4, ly + 5, 2.2, '#fff');
-    g.restore();
-    g.strokeStyle = COAT.dark;
-    g.lineWidth = 2.5;
-    g.beginPath();
-    g.ellipse(0, 0, w, h, side * 0.12, 0, 7);
-    g.stroke();
-    g.restore();
-  }
-
-  // Clip the stripes to the head while her cheeks puff up.
-  function markings(g) {
-    g.save();
-    g.clip();
-    g.fillStyle = COAT.dark;
-    g.beginPath();
-    g.moveTo(-7, -58);
-    g.quadraticCurveTo(-5, -32, 0, -23);
-    g.quadraticCurveTo(6, -35, 7, -58);
-    g.fill();
-    for (const side of [-1, 1]) {
-      g.save();
-      g.scale(side, 1);
-      g.beginPath();
-      g.moveTo(16, -57);
-      g.quadraticCurveTo(11, -44, 12, -31);
-      g.quadraticCurveTo(19, -44, 30, -51);
-      g.fill();
-      g.fillStyle = '#867697';
-      g.globalAlpha = 0.76;
-      g.beginPath();
-      g.moveTo(66, -13);
-      g.quadraticCurveTo(49, -2, 41, 8);
-      g.quadraticCurveTo(57, 2, 68, 2);
-      g.moveTo(74, 9);
-      g.quadraticCurveTo(55, 9, 38, 17);
-      g.quadraticCurveTo(53, 16, 64, 20);
-      g.fill();
-      g.restore();
+      g.moveTo(-10, 1);
+      g.quadraticCurveTo(0, o.mood === 'happy' ? -9 : 8, 10, 1);
+      paint(g, null, '#0b0609');
+      g.lineWidth = 0.9;
+      paint(g, null, '#e3ae8277');
+      if (o.mood === 'lost') bead(g, side * 8, 9, 3.3, '#89deff');
+    } else if (o.aiming || o.zoom || o.mood === 'scared') {
+      const h = 9.1 * o.open;
+      const iris = g.createRadialGradient(0, 5, 1, 0, 0, 11);
+      iris.addColorStop(0, '#defaff');
+      iris.addColorStop(0.58, '#81c6e4');
+      iris.addColorStop(1, '#244567');
+      g.lineWidth = 1.4;
+      oval(g, 0, 0, 10.4, h, iris, '#140e12');
+      g.clip();
+      const gaze = o.zoom ? 1 : o.aiming ? 3.8 : 2.6;
+      const x = Math.cos(o.look) * gaze, y = Math.sin(o.look) * gaze;
+      oval(g, x, y, o.zoom ? 6 + o.stage : o.mood === 'scared' ? 3 : 5.8, 7, '#090a13');
+      if (o.zoom) star(g, x, y, 5 + o.stage);
+      bead(g, x - 2.7, y - 3.3, 2.1, '#fff');
+      bead(g, x + 3, y + 2.4, 0.95, '#cef4ff');
     }
     g.restore();
   }
 
   function face(g, o) {
-    const puff = o.mood === 'scared' ? 1.05 : 1;
-    const earTilt = o.mood === 'lost' ? 0.85 : o.mood === 'scared' ? 0.4 : o.aiming ? -0.14 : 0;
-    ear(g, -1, earTilt + o.twitch);
-    ear(g, 1, earTilt - o.twitch * 0.7);
-
-    const q = g.createRadialGradient(-20, -34, 4, 0, -4, 78);
-    q.addColorStop(0, COAT.light);
-    q.addColorStop(0.45, COAT.mid);
-    q.addColorStop(1, COAT.dark);
-    g.fillStyle = q;
-    g.beginPath(); // head with fluffy cheeks
-    g.moveTo(0, -54 * puff);
-    g.bezierCurveTo(40, -56 * puff, 62, -30, 62 * puff, 2);
-    g.lineTo(72 * puff, 12);
-    g.lineTo(60, 18);
-    g.lineTo(64 * puff, 30);
-    g.lineTo(50, 30);
-    g.bezierCurveTo(36, 48, 16, 52, 0, 52);
-    g.bezierCurveTo(-16, 52, -36, 48, -50, 30);
-    g.lineTo(-64 * puff, 30);
-    g.lineTo(-60, 18);
-    g.lineTo(-72 * puff, 12);
-    g.lineTo(-62 * puff, 2);
-    g.bezierCurveTo(-62, -30, -40, -56 * puff, 0, -54 * puff);
-    g.fill();
-    markings(g);
-    g.strokeStyle = COAT.edge; // light catching the top of her head
-    g.globalAlpha = 0.3;
-    g.lineWidth = 2.5;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(-54, -18);
-    g.bezierCurveTo(-46, -42, -24, -52, 4, -52);
-    g.stroke();
-    // Follow the grain of the tabby stripes with short, tapered highlights.
-    for (const side of [-1, 1]) {
-      g.save();
-      g.scale(side, 1);
-      g.fillStyle = '#bdacda';
-      for (let i = 0; i < 4; i++) {
-        const x = 8 + 6 * i, y = -49 + i * 2;
-        g.beginPath();
-        g.moveTo(x, y);
-        g.quadraticCurveTo(x - 1, y + 5, x - 4 - i, y + 9);
-        g.lineTo(x + 3, y);
-        g.fill();
-        g.beginPath();
-        g.moveTo(60 - i * 2, 21 + i);
-        g.quadraticCurveTo(51 - i, 20 + i * 3, 39 - i, 25 + i * 2);
-        g.lineTo(53 - i, 23 + i * 2);
-        g.fill();
-      }
-      g.restore();
-    }
-    g.globalAlpha = 1;
-
+    g.drawImage(faceArt, -84, -92, 168, 156);
     eye(g, -1, o);
     eye(g, 1, o);
-
-    g.fillStyle = '#b8a7be'; // pale chin and whisker pads
-    g.beginPath();
-    g.ellipse(0, 35, 17, 10, 0, 0, 7);
-    g.fill();
-    for (const side of [-1, 1]) {
-      g.fillStyle = '#e2d5da';
-      g.beginPath();
-      g.ellipse(side * 10, 25, 16, 12, -side * 0.1, 0, 7);
-      g.fill();
-      g.fillStyle = '#846b81';
-      g.beginPath();
-      g.arc(side * 15, 21, 1.4, 0, 7);
-      g.moveTo(side * 20, 25);
-      g.arc(side * 20, 25, 1.4, 0, 7);
-      g.fill();
-    }
-
     if (o.mouth > 0.05) {
-      g.fillStyle = '#5b1030';
-      g.beginPath();
-      g.ellipse(0, 33, 9 + 3 * o.mouth, 13 * o.mouth, 0, 0, 7);
-      g.fill();
-      g.fillStyle = '#ff7f9f';
-      g.beginPath();
-      g.ellipse(0, 33 + 6 * o.mouth, 7, 6 * o.mouth, 0, 0, 7);
-      g.fill();
-    } else {
-      g.strokeStyle = '#0b0810';
-      g.lineWidth = 2.6;
-      g.beginPath();
-      if (o.mood === 'lost' || o.mood === 'scared') {
-        g.moveTo(-9, 35);
-        g.quadraticCurveTo(0, 24, 9, 35);
-      } else {
-        g.moveTo(-12, 27);
-        g.quadraticCurveTo(-7, 35, 0, 26);
-        g.quadraticCurveTo(7, 35, 12, 27);
-      }
-      g.stroke();
-    }
-    g.fillStyle = NOSE;
-    g.beginPath();
-    g.moveTo(-8, 14);
-    g.quadraticCurveTo(0, 10, 8, 14);
-    g.quadraticCurveTo(5, 23, 0, 24);
-    g.quadraticCurveTo(-5, 23, -8, 14);
-    g.fill();
-    g.fillStyle = 'rgba(255,255,255,.7)';
-    g.beginPath();
-    g.ellipse(-2.5, 15, 2.6, 1.5, 0, 0, 7);
-    g.fill();
-
-    g.strokeStyle = 'rgba(255,255,255,.75)'; // whiskers
-    g.lineWidth = 1.8;
-    for (const s of [-1, 1]) {
-      for (let i = 0; i < 3; i++) {
-        g.beginPath();
-        g.moveTo(s * 24, 22 + i * 5);
-        g.quadraticCurveTo(s * 52, 14 + i * 9, s * (79 + 2 * i), 12 + i * 14 + o.twitch * 20 + o.sway * (i + 1));
-        g.stroke();
-      }
+      oval(g, 0, 33, 6 + 2 * o.mouth, 9 * o.mouth, '#260d16');
+      oval(g, 0, 33 + 4 * o.mouth, 5, 4 * o.mouth, '#fa90a0');
     }
     accessory(g, o.accessory, o.twitch * 0.5 + o.sway * 0.055, o.look);
   }
@@ -641,14 +448,19 @@
     const wag = Math.sin(t * (excited ? 9 : o.aiming ? 5 : 1.8));
     const w = o.mood === 'lost' ? 40 : wag * (excited ? 30 : 14) + danger * Math.sin(t * 12) * 24;
     const tip = o.mood === 'lost' ? 35 : -26 + w * 0.7;
-    for (const [width, color] of [[24, COAT.dark], [15, COAT.mid], [5, COAT.light]]) {
+    for (const [width, color] of [[28, '#e08e7a'], [26, COAT.dark], [20, '#351916'], [13, COAT.mid], [6, '#512821']]) {
       g.strokeStyle = color;
       g.lineWidth = width;
       g.lineCap = 'round';
       g.beginPath();
-      g.moveTo(34, 56);
-      if (sleeping) g.bezierCurveTo(101, 69, 92, -2, 65, -8 + wag * 2);
-      else g.bezierCurveTo(96, 76, 122, 20 + w, 92 - w * 0.34, tip);
+      if (o.floor && !sleeping) {
+        g.moveTo(33, 87);
+        g.bezierCurveTo(107, 105, 121, 18, 81 + w * 0.6, 6 + w);
+      } else {
+        g.moveTo(34, 56);
+        if (sleeping) g.bezierCurveTo(101, 69, 92, -2, 65, -8 + wag * 2);
+        else g.bezierCurveTo(96, 76, 122, 20 + w, 92 - w * 0.34, tip);
+      }
       g.stroke();
     }
     g.restore();
@@ -658,10 +470,13 @@
     g.save();
     g.translate(x, y);
     g.lineWidth = 2;
-    oval(g, 0, 0, 16, 14, COAT.mid, COAT.light);
-    if (pads) oval(g, -3, 0, 6, 7, EAR);
+    const sock = g.createLinearGradient(0, -14, 0, 14);
+    sock.addColorStop(0, '#fffaf1');
+    sock.addColorStop(1, '#e2bca6');
+    oval(g, 0, 0, 16, 14, sock, '#65322a');
+    if (pads) oval(g, -3, 0, 6, 7, '#bb6b76');
     for (const i of [-1, 0, 1]) {
-      if (pads) bead(g, i ? 6 : 9, i * 7, 3, NOSE);
+      if (pads) bead(g, i ? 6 : 9, i * 7, 3, '#ed9ca0');
       else if (i) {
         g.beginPath();
         g.moveTo(8, i * 4);
@@ -701,7 +516,7 @@
       for (const s of [-1, 1]) paw(g, -5, s * 39, false);
     } else if (roll || nap) {
       oval(g, 0, 28, 55, 52, COAT.mid, COAT.dark);
-      oval(g, 0, 34, 39, 40, '#b8a7be');
+      oval(g, 0, 34, 39, 40, '#fff0dc');
       for (const s of [-1, 1]) {
         g.save();
         g.translate(39 * s, 58);
@@ -721,6 +536,7 @@
   // idle, hold and won are elapsed seconds. Keep the toy aligned to the shot
   // even when Kizzy wiggles, swats or leans in to get a closer look.
   MZ.drawKizzy = function (g, o) {
+    if (!faceArt.naturalWidth || !bodyArt.naturalWidth) return;
     const t = o.calm ? 1 : o.t;
     const push = o.calm ? 0 : o.push || 0;
     const dx = Math.cos(o.angle), dy = Math.sin(o.angle);
@@ -762,28 +578,43 @@
       g.scale(1 + leap * 0.08, 1 + leap * 0.12);
     }
     if (full) {
-      tail(g, t, nap ? 1 : dx > 0 ? -1 : 1, o, nap);
+      tail(g, t, o.floor ? -1 : dx > 0 ? -1 : 1, o, nap);
       g.lineWidth = 3;
-      body(g, o.angle, crouch ? wiggle : null, roll, nap);
-      if (!relaxed) paws(g, o.angle, push);
+      if (o.floor) {
+        oval(g, 0, 116, 60, 8, '#57212e35');
+        g.drawImage(bodyArt, -61, -8, 122, 134);
+      } else {
+        body(g, o.angle, crouch ? wiggle : null, roll, nap);
+        if (!relaxed) paws(g, o.angle, push);
+      }
     }
     g.save();
     const breathe = 1 + Math.sin(t * (nap ? 1.6 : 2.2)) * (nap ? 0.04 : 0.018);
-    const lean = relaxed ? 0 : (o.aiming ? 9 : 7) - 9 * push;
-    const lift = roll ? 30 : nap ? -12 : 0;
-    if (!o.bare) oval(g, 0, 31 - lift - bounce, 40, 21, COAT.mid);
+    const lean = relaxed || o.bare ? 0 : (o.aiming ? 8 : 4) - 8 * push;
+    const lift = o.floor ? (nap ? 19 : 32) : roll ? 30 : 0;
+    if (o.portrait) {
+      g.save();
+      g.beginPath();
+      g.ellipse(0, -17, 115, 101, 0, 0, Math.PI * 2);
+      g.clip();
+      g.drawImage(bodyArt, -73, 16, 146, 182);
+      g.restore();
+    }
+    if (!o.bare && !o.floor && !o.portrait) oval(g, 0, 31 - lift - bounce, 40, 21, COAT.mid);
     g.translate(dx * lean, dy * lean - 4 - bounce + (lost ? 5 : 0) - lift);
-    g.rotate((nap ? -0.12 : dx * (o.aiming ? 0.11 : 0.045)) + (lost ? -0.13 : tilt) + wiggle * 0.06 + (groom ? 0.2 : 0));
-    g.scale(0.92 + push * 0.05, breathe * 0.92 - push * 0.06);
+    g.rotate((nap ? -0.12 : dx * (o.aiming ? 0.11 : 0.045)) + (lost ? -0.13 : tilt) + wiggle * 0.06 + state.twitch * 0.12 + (groom ? 0.2 : 0));
+    const scale = o.floor ? 0.82 : 0.96;
+    g.scale(scale, scale * breathe);
     face(g, state);
     g.restore();
     if (!o.bare) {
       g.save();
       g.translate(0, -lift - bounce * 0.7);
+      if (o.floor) g.scale(0.82, 0.82);
       g.rotate(tilt * 0.45 + sway * 0.025);
       collar(g, o);
       g.restore();
-      if (relaxed) {
+      if (relaxed && !nap) {
         for (const s of [-1, 1]) {
           g.save();
           if (groom && s > 0) {

@@ -25,15 +25,6 @@
   const ice = new Path2D('M-35 -14 L-17 -36 H15 L36 -19 L37 13 L16 36 H-13 L-36 17Z');
   const gem = new Path2D('M-20 -3 L-11 -13 H11 L20 -3 L0 15Z');
 
-  // A closed ring of orbs around Kizzy for the title screen.
-  const ringPoints = [];
-  for (let i = 0; i <= 48; i++) {
-    const a = (i / 48) * Math.PI * 2;
-    ringPoints.push([500 + 375 * Math.cos(a), 500 + 375 * Math.sin(a)]);
-  }
-  const TITLE = { id: 40, world: 0, kizzy: [500, 500], loop: true };
-  let titleTracks = null;
-
   class Renderer {
     constructor(ground, game) {
       this.ground = ground;
@@ -48,7 +39,7 @@
       this.mouth = 0;
       this.push = 0;
       this.joy = 0;
-      this.gape = 0;
+      this.chuteOpen = 0;
       this.showAim = false;
       this.settings = {};
       this.idle = this.hold = 0;
@@ -310,22 +301,38 @@
       g.restore();
     }
 
-    titleScene(title) {
-      const track = this.tracks[0], v = this.view, k = v.scale, g = this.g;
-      const n = Math.floor(track.length / (D * 1.005)), gap = track.length / n;
-      const pos = {};
-      for (let pass = 0; pass < 2; pass++) {
-        for (let i = 0; i < n; i++) {
-          const d = (i * gap + (this.quiet ? 0 : this.t * 70)) % track.length;
-          track.at(d, pos);
-          const [x, y] = v.toScreen(pos.x, pos.y);
-          if (pass) this.drawOrb([0, 0, 1, 2, 2, 3, 4, 4, 5, 1, 1, 3][i % 12], x, y, R * k, d / R, pos.a);
-          else this.orbs.drawShadow(g, x, y, R * k);
+    titleScene({ ring, look, aiming }) {
+      const v = this.view, k = v.scale, g = this.g;
+      const { radius, size, kizzy } = MZ.TITLE;
+      const [x, y] = v.toScreen(...kizzy);
+      const target = aiming ? ring.target(look) : -1;
+      ring.slots.forEach(({ color, refill }, i) => {
+        const a = ring.angle(i);
+        const px = x + Math.cos(a) * radius * k, py = y + Math.sin(a) * radius * k;
+        const r = R * k * (1 - refill);
+        if (r > 0) {
+          this.orbs.drawShadow(g, px, py, r);
+          this.drawOrb(color, px, py, r, a * radius / R, a + Math.PI / 2);
         }
+        if (i === target) {
+          g.beginPath();
+          g.arc(px, py, 42 * k, 0, Math.PI * 2);
+          g.strokeStyle = '#fff';
+          g.lineWidth = 7 * k;
+          g.stroke();
+        }
+      });
+      const shot = ring.shot;
+      this.look = shot ? ring.angle(shot.index) : look ?? 2.22;
+      this.kizzy(x, y, size, this.look, this.joy > 0 ? 'happy' : 'calm',
+        shot ? null : ring.current, shot ? ring.current : ring.next, true, { aiming });
+      if (shot) {
+        const start = MZ.HOLD * size / 1.2;
+        const distance = (start + (radius - start) * shot.progress) * k;
+        const r = R * k * (1 + (size / 1.2 - 1) * (1 - shot.progress));
+        this.drawOrb(shot.color, x + Math.cos(this.look) * distance, y + Math.sin(this.look) * distance,
+          r, shot.progress * Math.PI, this.look);
       }
-      const [kx, ky] = v.toScreen(500, 500);
-      this.look = Number.isFinite(title.look) ? title.look : this.quiet ? -1.2 : -1.2 + Math.sin(this.t * 0.7) * 1.1;
-      this.kizzy(kx, ky, 2.35, this.look, this.joy > 0 ? 'happy' : 'calm', 0, 1, true);
     }
 
     kizzy(x, y, size, angle, mood, cur, next, floor, cues = {}) {
@@ -349,9 +356,9 @@
       let nearest = 260 * 260;
       const still = this.quiet, t = still ? 0 : this.t;
 
-      // The gumdrops at the end wake up as the chain gets close.
+      // The candy chute opens wider as the chain approaches.
       const want = s.phase === 'lost' ? (engine.lostDone() ? 0 : 1) : danger;
-      this.gape += (want - this.gape) * Math.min(1, dt * 7);
+      this.chuteOpen += (want - this.chuteOpen) * Math.min(1, dt * 7);
       const accent = MZ.WORLDS[this.level.world].look.accent;
       for (const track of this.tracks) {
         const [x, y] = v.toScreen(track.end.x, track.end.y);
@@ -366,7 +373,7 @@
         }
         g.save();
         g.translate(x, y);
-        MZ.drawGobbler(g, 64 * k, this.gape, t, accent);
+        MZ.drawChute(g, 64 * k, this.chuteOpen, t, accent);
         if (s.shield) {
           g.scale(k, k);
           g.beginPath();
@@ -1024,6 +1031,4 @@
   };
 
   MZ.Renderer = Renderer;
-  MZ.TITLE = TITLE;
-  MZ.titleTracks = () => (titleTracks = titleTracks || [new MZ.Track({ points: ringPoints, smooth: 4 })]);
 })(window);

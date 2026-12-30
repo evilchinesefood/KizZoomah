@@ -6,7 +6,11 @@
 #wardrobe svg { width: 18px; }
 #star-total { font-size: 13px; }
 #settings, #howto, #pause-settings { min-height: 44px; padding: 0 6px; }
-#art { touch-action: none; }
+#art { position: relative; touch-action: none; cursor: crosshair; }
+#art span {
+  position: absolute; inset: auto 0 0; color: #ffcfdf; font-size: 14px; line-height: 20px;
+  pointer-events: none;
+}
 #modes { max-width: 340px; }
 #modes button { font-size: 15px; }
 #mode-adventure { flex: 1.3; }

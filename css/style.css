@@ -171,7 +171,7 @@ button:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 #fill { height: 100%; border-radius: 5px; transform-origin: 0 50%; transform: scaleX(0); background: #ffc93c; }
 #meter.full #fill { background: #62dd7c; }
 .lives { display: flex; align-items: center; gap: 6px; font: 700 18px/1 Outfit, system-ui, sans-serif; flex: none; }
-.lives svg { width: 24px; height: 24px; }
+.lives img { width: 27px; height: 27px; }
 #stage { flex: 1; min-height: 0; }
 
 /* Dialogs */

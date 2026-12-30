@@ -3,9 +3,10 @@
 const { chromium } = require('playwright');
 const path = require('path');
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch({ executablePath: process.env.CHROME_BIN });
   const page = await browser.newPage();
-  await page.goto('http://localhost:8123/');
+  await page.goto(process.env.URL || 'http://localhost:8123/');
+  await page.evaluate(() => Promise.all([...document.images].map(img => img.decode())));
   for (const size of [180, 192, 512]) {
     const url = await page.evaluate((n) => {
       const c = MZ.makeCanvas(n, n), g = c.getContext('2d');
