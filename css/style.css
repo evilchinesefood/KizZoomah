@@ -228,6 +228,13 @@ button:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
 #dialog-stats dd { text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
 #dialog-sound { margin: 12px 0 0 -10px; justify-content: flex-start; }
 #dialog-buttons { display: grid; gap: 10px; margin-top: 20px; }
+#dialog.clear #dialog-stats > * { padding-block: 4px; }
+#dialog.clear #dialog-stats :nth-child(-n+2) { color: #ffdc76; font-weight: 700; }
+@media (orientation: portrait) {
+  #dialog.clear #dialog-buttons { grid-template-columns: 1fr 1fr; }
+  #dialog.clear button { padding-inline: 6px; }
+  #dialog.clear button:first-child:nth-last-child(3) { grid-column: 1 / -1; }
+}
 #help { margin: 14px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; line-height: 1.35; color: var(--soft); }
 #help b { color: var(--cream); font-weight: 700; }
 #powers { display: grid; grid-template-columns: 32px 1fr; gap: 8px 12px; align-items: center; margin: 2px 0 0; }
@@ -371,6 +378,12 @@ button:focus-visible { outline: 2px solid var(--cream); outline-offset: 3px; }
   #dialog.break > * { grid-column: 1; }
   #dialog.break #dialog-buttons { grid-area: 1 / 2 / 5 / 3; margin: 0; grid-template-columns: 1fr; }
   #dialog.break #dialog-stats { margin-top: 8px; }
+}
+@media (orientation: landscape) and (max-height: 430px) {
+  #dialog.clear { font-size: 14px; padding-block: 12px; }
+  #dialog.clear #rating { font-size: 24px; margin-top: 4px; }
+  #dialog.clear #dialog-text { margin-top: 4px; line-height: 1.2; }
+  #dialog.clear #dialog-stats > * { padding-block: 1px; }
 }
 @media (max-width: 350px) {
   #hud { gap: 5px; padding-left: 8px; }

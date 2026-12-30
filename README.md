@@ -1,4 +1,4 @@
-# KizZoomah 2.2.2
+# KizZoomah 2.2.3
 
 **[Play KizZoomah in your browser](https://dev.jdayers.com/kizzoomah/)** · [Controls](#how-to-play) · [Run locally](#run-locally)
 
@@ -29,13 +29,13 @@ Fill the gold meter to stop new pom-poms from arriving, then clear the board. Tr
 
 **Adventure** takes you through 30 levels in ten worlds. Start with three lives and earn another every 50,000 points. If you run out, restart at the beginning of the current world.
 
-**Stars** reward a clear, a combo of ×2 or better, and finishing before the star timer runs out. Earn all three in one run. Adventure keeps your best rating on each track. Choose a cleared level to replay it without spending lives or changing your campaign score. A replay saves its stars when you win. Leaving it early ends that attempt.
+**Stars** reward a clear, a combo of ×2 or better, and finishing before the star timer runs out. Earn all three in one run. Adventure keeps your best rating on each track. Choose **Replay** after a clear or select a cleared level to beat your level score. The score includes the speed bonus. Replays keep your best score and stars without spending lives or changing your campaign total. Leaving early ends that attempt.
 
 **[Dress Kizzy](screenshots/wardrobe.png)** lets you mix 13 collars with 13 accessory choices for 169 outfits. Scroll each row for more choices. Earn stars, badges, golden paws and Cozy clears to unlock them. Choose **Wear this outfit** to keep your selection. Stars stay yours. Returning players get one star per level their old save shows they cleared.
 
 **Scrapbook** tracks 30 illustrated badges, personal records and one golden paw challenge per track. Meet a goal and win that Adventure level or replay to collect its paw. A game started in 2.0 can finish normally. Goals that need a complete shot or swap history require a fresh attempt.
 
-**Cozy** opens every track, slows the chain to 65% speed and gives unlimited rescues. There are no hard blockers, speed stars or Adventure lives at stake. Each track records its own Cozy clear.
+**Cozy** opens every track, slows the chain to 65% speed and gives unlimited rescues. There are no hard blockers, speed stars or Adventure lives at stake. Choose **Replay** after a clear to improve your separate Cozy score for that track.
 
 **Endless** gives you one life on any unlocked track. Each round gets faster. Try to beat your best score for that track without disturbing your Adventure save.
 

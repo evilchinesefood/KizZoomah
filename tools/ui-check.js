@@ -166,6 +166,64 @@ const PHONE = devices['iPhone 14 Pro'];
       await page.tap('#dialog-buttons button');
       await page.waitForSelector('#meters:not(.active)', { timeout: 10000 });
     },
+    async 'Replay after a world clear improves the record and keeps the next checkpoint'() {
+      const { page } = await open({ adv: { level: 2, score: 1200, lives: 2 } });
+      const tap = name => page.getByRole('button', { name, exact: true }).tap();
+      const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('mariazuma.v1')));
+      const clear = async points => {
+        await page.evaluate(points => {
+          const s = MZ.debug.engine.s;
+          s.score = points; s.full = true; s.bestCombo = 2;
+          for (const c of s.chains) c.balls = [];
+        }, points);
+        await page.waitForSelector('#dialog.clear:visible', { timeout: 8000 });
+      };
+      await page.tap('#continue');
+      await clear(2000);
+      assert.equal(await page.textContent('#dialog-title'), 'World cleared!');
+      const first = await saved();
+      assert.equal(first.adv.level, 3);
+      assert.equal(first.adv.score, 1200 + first.records[2].score);
+      await tap('Replay');
+      assert.deepEqual(await page.evaluate(() => {
+        const { mode, levelId, score } = MZ.debug.engine.s;
+        return [mode, levelId, score];
+      }), ['replay', 2, 0]);
+      await clear(8000);
+      const better = await saved();
+      assert.equal(await page.textContent('#dialog-title'), 'New level best!');
+      assert.ok(better.records[2].score > first.records[2].score);
+      assert.equal(await page.textContent('#dialog-stats dd'), better.records[2].score.toLocaleString('en-US'));
+      await tap('Replay');
+      await clear(500);
+      const lower = await saved();
+      assert.equal(lower.records[2].score, better.records[2].score);
+      assert.deepEqual(lower.adv, first.adv);
+      assert.equal(lower.best, first.best);
+      await tap('Next level');
+      assert.equal(await page.textContent('#level'), 'Level 2-1');
+      assert.equal(await page.evaluate(() => MZ.debug.engine.s.mode), 'adventure');
+    },
+    async 'Replay is available after the final Adventure and Cozy clears'() {
+      const { page } = await open({ adv: { level: 29, score: 2000, lives: 2 }, reached: 9 });
+      await page.tap('#continue');
+      for (const mode of ['replay', 'cozy']) {
+        if (mode === 'cozy') await page.evaluate(() => MZ.debug.start(29, 'cozy'));
+        await page.evaluate(() => {
+          const s = MZ.debug.engine.s;
+          s.score = 1000; s.full = true;
+          for (const c of s.chains) c.balls = [];
+        });
+        await page.getByRole('button', { name: 'Replay', exact: true }).tap({ timeout: 8000 });
+        assert.deepEqual(await page.evaluate(() => {
+          const { engine, save } = MZ.debug;
+          return [engine.s.mode, engine.s.levelId, engine.s.score, save.adv, save.reached];
+        }), [mode, 29, 0, null, 10]);
+      }
+      const { records, cozyRecords } = await page.evaluate(() => MZ.debug.save);
+      assert.ok(records[29].score > cozyRecords[29].score);
+      assert.equal(cozyRecords[29].score, 1000);
+    },
     async 'star replays improve a rating without risking either saved mode'() {
       const { page } = await open({ reached: 1, adv: { level: 4, lives: 2, score: 9450 }, endless: { 0: 5600 } });
       await page.tap('#continue');

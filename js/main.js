@@ -162,7 +162,7 @@
     view.accessory = save.accessory;
     view.showAim = false;
     $('star-total').textContent = '★ ' + total(save) + ' / ' + LEVELS.length * 3;
-    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.2.2';
+    $('best').textContent = save.best ? `Best adventure score: ${num(save.best)}` : 'Version 2.2.3';
     show('title');
   }
 
@@ -432,7 +432,16 @@
     const s = engine.s, adv = save.adv, { id, world } = engine.level;
     delete save.runs[s.mode];
     const combo = ['Best combo', 'x' + Math.max(1, s.bestCombo)], home = ['Home', goTitle, true];
+    const cozy = s.mode === 'cozy';
+    const record = (cozy ? save.cozyRecords : save.records)[id];
+    const previous = record.score;
     const prize = award(save, s);
+    const improved = prize && previous > 0 && s.score > previous;
+    const scores = [['Level score', num(s.score)]];
+    if (previous) scores.push([improved ? 'Previous best' : 'Level best', num(previous)]);
+    const replay = () => start(id, cozy ? 'cozy' : 'replay');
+    const replayButton = ['Replay', replay, true];
+    const advance = ['Next level', () => resume('adventure')];
     if (prize?.unlocked.length) audio.play('unlock');
     const result = prize ? {
       rating: prize.count,
@@ -443,17 +452,20 @@
     if (s.mode === 'cozy') {
       const next = (id + 1) % LEVELS.length;
       results = {
-        title: 'Cozy clear!',
+        kind: 'break clear', title: improved ? 'New Cozy best!' : 'Cozy clear!',
         text: prize.unlocked.length ? 'Unlocked ' + prize.unlocked.join(' and ') + '!' : 'Another cozy afternoon with Kizzy.',
-        stats: [['Points', num(s.score)], combo, ['Tracks cleared', save.cozyWins.filter(Boolean).length + ' / ' + LEVELS.length]],
-        buttons: [['Next track', () => start(next, 'cozy')], ['Pick a track', () => goPick('cozy', id), true], home],
+        stats: [...scores, combo, ['Tracks cleared', save.cozyWins.filter(Boolean).length + ' / ' + LEVELS.length]],
+        buttons: [['Next track', () => start(next, 'cozy')], replayButton, ['Pick a track', () => goPick('cozy', id), true], home],
       };
     } else if (s.mode === 'replay') {
+      // Offer the next checkpoint only when it hasn't already been started.
+      const canAdvance = adv?.level === id + 1 && !save.runs.adventure;
+      const pickLevel = ['Pick a level', () => { engine = null; goPick('adventure', id); }, true];
       results = {
-        title: prize ? 'Replay cleared!' : 'Try another shot!',
-        ...result,
-        stats: [['Best stars', stars(save.stars[id])], ['Time', clock(s.t)], combo],
-        buttons: [['Play again', () => start(id, 'replay')], ['Pick a level', () => { engine = null; goPick('adventure', id); }, true], home],
+        kind: 'break clear', ...result,
+        title: improved ? 'New level best!' : prize ? 'Replay cleared!' : 'Try another shot!',
+        stats: [...scores, ['Best stars', stars(save.stars[id])], ['Time', clock(s.t)], combo],
+        buttons: canAdvance ? [advance, replayButton, home] : [['Replay', replay], pickLevel, home],
       };
     } else if (s.mode === 'endless') {
       const old = save.endless[id] || 0;
@@ -466,22 +478,24 @@
     } else if (s.phase === 'won') {
       adv.score += s.score;
       save.best = Math.max(save.best, adv.score);
-      const next = LEVELS[id + 1], stats = [['Time', clock(s.t)], ['Points', num(s.score - s.timeBonus)], ['Speed bonus', s.timeBonus ? num(s.timeBonus) : 'None'], combo, ['Total', num(adv.score)]];
+      const next = LEVELS[id + 1];
+      const stats = [...scores, ['Bonus included', s.timeBonus ? num(s.timeBonus) : 'None'],
+        ['Time', clock(s.t)], combo, ['Adventure total', num(adv.score)]];
       save.reached = Math.max(save.reached, next ? next.world : WORLDS.length);
       if (next) {
         adv.level = next.id;
         const moved = next.world > world;
         results = {
-          title: moved ? 'World cleared!' : 'Level cleared!', ...result,
+          kind: 'break clear', title: moved ? 'World cleared!' : 'Level cleared!', ...result,
           text: [result.text, moved ? `Next stop: ${WORLDS[next.world].name}` : ''].filter(Boolean).join(' '),
-          stats, buttons: [['Next level', () => start(next.id, 'adventure')], home],
+          stats, buttons: [advance, replayButton, home],
         };
       } else {
         save.adv = null;
         results = {
-          title: 'You beat KizZoomah!', ...result,
+          kind: 'break clear', title: 'You beat KizZoomah!', ...result,
           text: `All ${LEVELS.length} levels cleared. ${prize.total} stars earned! ${result.text}`,
-          stats, buttons: [['Play Endless', () => goPick('endless')], home],
+          stats, buttons: [['Play Endless', () => goPick('endless')], replayButton, home],
         };
       }
     } else if (--adv.lives > 0) {

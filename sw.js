@@ -1,6 +1,6 @@
 // Keeps a copy of the game so it opens without a connection. The network is
 // always tried first, so a new version shows up on the next visit.
-const CACHE = 'kizzoomah-2.2.2';
+const CACHE = 'kizzoomah-2.2.3';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/style.css', 'css/scrapbook.css', 'css/settings.css',
   'js/path.js', 'js/tracks.js', 'js/levels.js', 'js/engine.js', 'js/orbs.js', 'js/kizzy.js',
@@ -15,7 +15,7 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map(file => new Request(file, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 self.addEventListener('activate', (e) => {
-  e.waitUntil(self.clients.claim().then(() => Promise.all(['kizzoomah-v3', 'kizzoomah-2.0.0', 'kizzoomah-2.2.0', 'kizzoomah-2.2.1'].map(key => caches.delete(key)))));
+  e.waitUntil(self.clients.claim().then(() => Promise.all(['kizzoomah-v3', 'kizzoomah-2.0.0', 'kizzoomah-2.2.0', 'kizzoomah-2.2.1', 'kizzoomah-2.2.2'].map(key => caches.delete(key)))));
 });
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
